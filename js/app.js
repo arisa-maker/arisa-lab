@@ -101,7 +101,7 @@ function renderHome() {
     const done = store.get(`vl-progress-${c.id}`, 0);
     const a = document.createElement("a");
     a.className = "course-card";
-    a.href = `#/kelas/${c.id}`;
+    a.href = `#kelas-${c.id}`;
     a.style.setProperty("--accent", c.color);
     a.innerHTML = `
       <span class="code">${c.code}</span>
@@ -118,7 +118,7 @@ function renderHome() {
 let room = null;
 async function renderLab(courseId) {
   const course = COURSES.find((c) => c.id === courseId);
-  if (!course) return (location.hash = "");
+  if (!course) return (location.hash = "beranda");
   $("#home").hidden = true;
   $("#lab").hidden = false;
   document.documentElement.style.setProperty("--accent", course.color);
@@ -207,7 +207,7 @@ async function renderLab(courseId) {
   // Identitas sebelum materi pertama bila dikonfigurasi
   if (CONFIG.askIdentityAfter === 0 && !getUser()) {
     const u = await askIdentity();
-    if (!u) return (location.hash = "");
+    if (!u) return (location.hash = "beranda");
   }
   show();
 }
@@ -215,7 +215,7 @@ async function renderLab(courseId) {
 // ---------- Router ----------
 function route() {
   speechSynthesis?.cancel?.();
-  const m = location.hash.match(/^#\/kelas\/([\w-]+)/);
+  const m = location.hash.match(/^#kelas-([\w-]+)/);
   if (m) renderLab(m[1]);
   else renderHome();
 }
