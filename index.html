@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Virtual Lab</title>
+  <meta name="description" content="Virtual lab mata kuliah dengan kelas 3D, guru dan mahasiswa virtual." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧪</text></svg>" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a href="#" class="brand">🧪 Virtual Lab</a>
+    <div id="user-chip" class="user-chip" hidden>
+      <span>👤 <b class="name"></b> <small class="via"></small></span>
+      <button id="logout" class="link">Keluar</button>
+    </div>
+  </header>
+
+  <main id="home">
+    <section class="hero">
+      <h1>Belajar di kelas virtual, kapan saja.</h1>
+      <p>Pilih kelas, dengarkan guru virtual, dan buka materi satu per satu. Tidak perlu membuat akun, cukup nama dan email.</p>
+    </section>
+    <h2 class="section-title">Kelas tersedia</h2>
+    <div id="course-list" class="course-list"></div>
+  </main>
+
+  <main id="lab" hidden>
+    <div class="lab-head">
+      <a href="#" class="back">← Semua kelas</a>
+      <h1 id="lab-title"></h1>
+      <button id="voice" class="pill" aria-pressed="false"></button>
+    </div>
+    <div class="lab-grid">
+      <aside class="modules">
+        <div class="progress"><div class="bar"><i id="progress-bar"></i></div><small id="progress-text"></small></div>
+        <ol id="module-list"></ol>
+      </aside>
+      <section class="stage-wrap">
+        <div id="stage" class="stage"></div>
+        <div id="bubble" class="bubble" hidden></div>
+        <small class="hint">Geser untuk melihat sekeliling kelas</small>
+      </section>
+      <article id="panel" class="panel">
+        <small id="module-num" class="eyebrow"></small>
+        <h2 id="module-title"></h2>
+        <div id="module-body" class="body"></div>
+        <div id="quiz" class="quiz"></div>
+      </article>
+    </div>
+  </main>
+
+  <dialog id="identity">
+    <h3>Sebelum lanjut, kenalan dulu 👋</h3>
+    <p>Tidak ada absensi. Kami hanya perlu nama dan email Anda untuk membuka materi berikutnya.</p>
+    <div id="google-box" hidden>
+      <div id="google-btn"></div>
+      <div class="or"><span>atau</span></div>
+    </div>
+    <form id="identity-form">
+      <label>Nama <input id="id-name" required autocomplete="name" placeholder="Nama lengkap" /></label>
+      <label>Email <input id="id-email" type="email" required autocomplete="email" placeholder="nama@email.com" /></label>
+      <div class="actions">
+        <button type="button" id="identity-cancel" class="link">Nanti saja</button>
+        <button type="submit" class="primary">Lanjutkan</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
