@@ -6,6 +6,8 @@
 // Bagian "dc" adalah sisi penyedia (data center fisik di ruangan 3D);
 // bagian lain adalah sisi pelanggan (layanan cloud).
 
+import { defaultCables, analyze, plugError, portInfo, portName, peerMap } from "./hardware.js";
+
 export const REGION = "ap-southeast-3";
 export const AZS = [
   { id: "ap-southeast-3a", label: "ap-southeast-3a (ruangan ini)" },
@@ -40,6 +42,7 @@ export const SAMPLE_FILES = [
 
 const fresh = () => ({
   dc: Object.fromEntries(RACKS.map((r) => [r.id, false])),
+  cables: defaultCables(),
   iam: { rootMfa: false, users: [], groups: [] },
   vpcs: [],
   subnets: [],
@@ -75,6 +78,7 @@ export function createCloud(key) {
   let s;
   try { s = { ...fresh(), ...JSON.parse(localStorage.getItem(key)) }; } catch { s = fresh(); }
   if (!s.dc || !s.iam) s = fresh();
+  if (!Array.isArray(s.cables)) s.cables = defaultCables();
   const subs = new Set();
   const timers = new Set();
   const save = () => { try { localStorage.setItem(key, JSON.stringify(s)); } catch {} };
@@ -90,8 +94,18 @@ export function createCloud(key) {
 
   // ---------- Bantuan ----------
   const on = (r) => !!s.dc[r];
+  const net = () => analyze(s.cables, s.dc);
   const regionUp = () => on("CTRL-01") && on("NET-01");
-  const needRegion = () => (regionUp() ? null : "Layanan Region tidak merespons: control plane CTRL-01 atau spine NET-01 di data center masih mati (lihat menu Data Center).");
+  const needRegion = () => {
+    if (!regionUp()) return "Layanan Region tidak merespons: control plane CTRL-01 atau spine NET-01 di data center masih mati (lihat menu Data Center).";
+    const n = net();
+    if (!n.racks["CTRL-01"].fabric) return "Layanan Region tidak merespons: switch leaf rak CTRL-01 tidak punya kabel uplink ke spine. Periksa port Et49/Et50 di rak CTRL-01.";
+    if (!n.quorum) return `Layanan Region tidak merespons: kuorum controller hilang (${n.ctrlUp} dari 3 tersambung). Pasang lagi kabel NIC controller di rak CTRL-01.`;
+    return null;
+  };
+  const hostLinked = (h) => h === "AZ-B" || !!net().racks[h]?.fabric;
+  const storageUp = () => { const n = net(); return RACKS.filter((r) => r.type === "storage" && on(r.id) && n.racks[r.id].fabric).map((r) => r.id); };
+  const needInternet = () => (net().internet ? null : "Jalur internet data center putus: periksa kabel ODF ISP → router MX204 → firewall → spine di rak NET-02.");
   const vpcOf = (subnetId) => s.vpcs.find((v) => v.id === s.subnets.find((x) => x.id === subnetId)?.vpc);
   const isPublicSubnet = (subnetId) => {
     const v = vpcOf(subnetId);
@@ -110,7 +124,8 @@ export function createCloud(key) {
 
   function pickHost(az) {
     if (az !== "ap-southeast-3a") return { host: "AZ-B", az };
-    const hosts = RACKS.filter((r) => r.type === "compute" && on(r.id)).sort((a, b) => hostLoad(a.id) - hostLoad(b.id) || a.id.localeCompare(b.id));
+    const n = net();
+    const hosts = RACKS.filter((r) => r.type === "compute" && on(r.id) && n.racks[r.id].fabric).sort((a, b) => hostLoad(a.id) - hostLoad(b.id) || a.id.localeCompare(b.id));
     return hosts.length ? { host: hosts[0].id, az } : null;
   }
 
@@ -118,7 +133,52 @@ export function createCloud(key) {
     get state() { return s; },
     subscribe(f) { subs.add(f); return () => subs.delete(f); },
     reset() { timers.forEach(clearTimeout); timers.clear(); s = fresh(); log("Lab direset: semua rak mati dan semua sumber daya dihapus."); emit({ type: "reset" }); },
-    allAmis, isPublicSubnet, inst, vpcOf, hostLoad, findSg,
+    allAmis, isPublicSubnet, inst, vpcOf, hostLoad, findSg, net, hostLinked,
+
+    // ---------- Kabel & port (lapisan fisik) ----------
+    unplug(port) {
+      const peers = peerMap(s.cables);
+      const other = peers.get(port);
+      if (!other) return fail(`${portName(port)} memang tidak terpasang kabel.`);
+      const rack = portInfo(port)?.dev.rack;
+      const before = net();
+      s.cables = s.cables.filter(([a, b]) => a !== port && b !== port);
+      const after = net();
+      for (const [r, x] of Object.entries(after.racks)) {
+        const was = before.racks[r];
+        if (!on(r) || !was.fabric) continue;
+        if (was.redundant && x.fabric && !x.redundant) s.flags.sawRedundancy = true;
+        if (!x.fabric) s.flags.sawIsolation = true;
+      }
+      const lost = Object.entries(after.racks).filter(([r, x]) => before.racks[r].fabric && !x.fabric).map(([r]) => r);
+      let msg = `Kabel dicabut: ${portName(port)} ⇄ ${portName(other)}.`;
+      if (lost.length) msg += ` ⚠ ${lost.join(", ")} kini terputus dari spine.`;
+      else if (before.internet && !after.internet) msg += " ⚠ Jalur internet data center putus.";
+      else if (before.quorum && !after.quorum) msg += " ⚠ Kuorum controller hilang, API Region berhenti.";
+      else if (Object.entries(after.racks).some(([r, x]) => before.racks[r].redundant && x.fabric && !x.redundant)) msg += " Rak masih online lewat spine lainnya (redundansi bekerja).";
+      log(msg, lost.length ? "error" : "info");
+      emit({ type: "cable", msg, flow: rack ? [rack] : null });
+      return { ok: true, msg };
+    },
+    plug(a, b) {
+      const err = plugError(s.cables, a, b);
+      if (err) return fail(err);
+      const before = net();
+      s.cables.push([a, b]);
+      const after = net();
+      const back = Object.entries(after.racks).filter(([r, x]) => on(r) && !before.racks[r].fabric && x.fabric).map(([r]) => r);
+      const A = portInfo(a), B = portInfo(b);
+      const speed = A.port.media !== B.port.media && A.media.group === "sfp" ? " Link naik di 10G (kecepatan mengikuti port yang lebih lambat)." : "";
+      let msg = `Kabel dipasang: ${portName(a)} ⇄ ${portName(b)}. Lampu link menyala.${speed}`;
+      if (back.length) msg += ` ✓ ${back.join(", ")} tersambung lagi ke spine.`;
+      if (!before.internet && after.internet) msg += " ✓ Jalur internet pulih.";
+      if (!before.quorum && after.quorum) msg += " ✓ Kuorum controller pulih.";
+      return ok(msg, { type: "cable", flow: [A.dev.rack, B.dev.rack].filter((x, i, l) => l.indexOf(x) === i) });
+    },
+    resetCables() {
+      s.cables = defaultCables();
+      return ok("Semua kabel dikembalikan ke susunan standar.", { type: "cable" });
+    },
 
     // ---------- Data center (sisi penyedia) ----------
     power(rack, want) {
@@ -198,6 +258,7 @@ export function createCloud(key) {
       if (!v) return fail("Pilih VPC.");
       if (v.igw) return fail(`${v.name} sudah punya Internet Gateway.`);
       if (!on("NET-02")) return fail("Router border NET-02 (jalur internet) di data center masih mati.");
+      { const e = needInternet(); if (e) return fail(e); }
       v.igw = id("igw");
       return ok(`Internet Gateway ${v.igw} dibuat dan dipasang ke ${v.name}.`, { type: "vpc", flow: ["NET-02", "NET-01"] });
     },
@@ -343,8 +404,9 @@ export function createCloud(key) {
       const e = needRegion(); if (e) return fail(e);
       size = Number(size);
       if (!(size >= 1 && size <= 1000)) return fail("Ukuran volume 1–1000 GiB.");
-      const sto = RACKS.filter((r) => r.type === "storage" && on(r.id));
-      if (az === "ap-southeast-3a" && !sto.length) return fail("Tidak ada node storage yang menyala di AZ ini.");
+      const up = storageUp();
+      const sto = RACKS.filter((r) => up.includes(r.id));
+      if (az === "ap-southeast-3a" && !sto.length) return fail("Tidak ada node storage yang menyala dan tersambung ke spine di AZ ini.");
       const node = az === "ap-southeast-3a" ? sto[s.volumes.length % sto.length].id : "AZ-B";
       const v = { id: id("vol"), name: name.trim() || "volume", size, az, node, attached: null, device: null };
       s.volumes.push(v);
@@ -380,6 +442,7 @@ export function createCloud(key) {
       if (!/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(name)) return fail("Nama bucket: 3–63 karakter, huruf kecil, angka, titik, atau minus.");
       if (["test", "bucket", "data", "website", "backup", "kampus", "mahasiswa"].includes(name)) return fail(`Nama ${name} sudah dipakai akun lain di seluruh dunia. Nama bucket harus unik global, coba tambahkan nama atau NIM.`);
       if (s.buckets.some((b) => b.name === name)) return fail("Bucket itu sudah ada.");
+      if (storageUp().length < 2) return fail("S3 menolak permintaan: objek harus disalin ke minimal 2 rak storage, tetapi kurang dari 2 rak storage yang menyala dan tersambung ke spine.");
       s.buckets.push({ name, objects: [], website: false, public: false });
       return ok(`Bucket ${name} dibuat di ${REGION}.`, { type: "s3", flow: ["CTRL-01", "STO-02"] });
     },
@@ -387,6 +450,7 @@ export function createCloud(key) {
       const b = s.buckets.find((x) => x.name === bucket);
       const f = SAMPLE_FILES.find((x) => x.key === file);
       if (!b || !f) return fail("Pilih bucket dan file.");
+      if (storageUp().length < 2) return fail("Unggahan gagal: kurang dari 2 rak storage yang tersambung, objek tidak bisa direplikasi.");
       if (!b.objects.some((o) => o.key === f.key)) b.objects.push({ ...f });
       return ok(`${f.key} (${f.size} KB) diunggah ke s3://${bucket}/ dan disimpan di beberapa node storage.`, { type: "s3", flow: ["NET-02", "NET-01", "STO-01", "STO-02", "STO-03"] });
     },
@@ -474,6 +538,8 @@ export function createCloud(key) {
         if (!b.website) return api._page(false, "404 Not Found", "Static website hosting belum diaktifkan pada bucket ini.");
         if (!b.public) return api._page(false, "403 Forbidden", "Bucket masih privat. Matikan Block Public Access dan pasang policy baca-publik.");
         if (!b.objects.some((o) => o.key === "index.html")) return api._page(false, "404 Not Found", "index.html belum diunggah ke bucket.");
+        if (needInternet()) return api._page(false, "Waktu habis", needInternet());
+        if (!storageUp().length) return api._page(false, "503 Service Unavailable", "Tidak ada rak storage yang tersambung ke jaringan.");
         s.flags.s3Ok = true;
         log(`Situs statis ${b.name} berhasil dibuka dari internet.`);
         emit({ type: "flag", flow: ["NET-02", "NET-01", "STO-02"] });
@@ -486,6 +552,8 @@ export function createCloud(key) {
         return api._page(false, "Tidak bisa dijangkau", `Tidak ada server di ${url}. Periksa kembali IP publik instans di menu EC2.`);
       }
       if (i.state !== "running") return api._page(false, "Waktu habis", `Instans ${i.name} tidak sedang running.`);
+      if (needInternet()) return api._page(false, "Waktu habis", needInternet());
+      if (!hostLinked(i.host)) return api._page(false, "Waktu habis", `Host fisik ${i.host} tempat ${i.name} berjalan terputus dari spine (kabel uplink leaf dicabut). Instans gagal pemeriksaan status.`);
       if (!sgAllows(i, 80, "0.0.0.0/0")) return api._page(false, "Waktu habis (timeout)", `Security group ${findSg(i.sg)?.name} belum mengizinkan HTTP port 80 dari 0.0.0.0/0.`);
       if (!i.sys.httpd.running) return api._page(false, "Koneksi ditolak", `Port 80 terbuka, tetapi belum ada web server yang berjalan di ${i.name}. Pasang dan jalankan Apache (httpd).`);
       s.flags.webOk = true;
@@ -502,6 +570,8 @@ export function createCloud(key) {
       if (i.os === "windows") return { ok: false, msg: "Instans Windows diakses dengan RDP, bukan SSH. Praktikum ini memakai Linux." };
       if (!i.eip && !i.publicIp) return { ok: false, msg: "ssh: connect to host: Network is unreachable. Instans tidak punya IP publik (cek subnet publik / Elastic IP)." };
       if (!reach(i)) return { ok: false, msg: "ssh: Connection timed out. Subnet instans tidak punya rute ke Internet Gateway." };
+      if (needInternet()) return { ok: false, msg: `ssh: Connection timed out. ${needInternet()}` };
+      if (!hostLinked(i.host)) return { ok: false, msg: `ssh: Connection timed out. Host ${i.host} terputus dari spine (cek kabel uplink leaf di rak ${i.host}).` };
       if (!sgAllows(i, 22, MY_IP)) return { ok: false, msg: `ssh: Connection timed out. Security group belum mengizinkan SSH (port 22) dari IP kamu (${MY_IP}).` };
       if (!i.key || keyName !== i.key) return { ok: false, msg: `Permission denied (publickey). Instans ini memakai key pair "${i.key || "-"}".` };
       s.flags.sshOk = true;

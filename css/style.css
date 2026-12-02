@@ -354,3 +354,78 @@ dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top
   .cx-page { padding: 12px; }
   .cx-region { display: none; }
 }
+
+/* ---------- Perangkat & port (tampilan rak) ---------- */
+.cx-rack .cx-rack-btns { display: flex; gap: 6px; align-items: center; }
+.cx-problems { margin: 0 0 8px; padding-left: 18px; font-size: .85rem; }
+.cx-problems li { margin-bottom: 4px; }
+.cx-problems li.error { color: #b91c1c; }
+.cx-problems li.warn { color: #92400e; }
+.rack-card li.hw { font-weight: 600; color: var(--text); }
+.rack-card .actions { flex-wrap: wrap; }
+
+.rv-dlg { width: min(1180px, calc(100vw - 20px)); height: min(880px, calc(100dvh - 20px)); max-width: none; max-height: none; padding: 0; border: 0; border-radius: 16px; background: #0f141d; color: #dbe3ee; }
+.rv-dlg[open] { display: flex; flex-direction: column; }
+.rv-dlg::backdrop { background: rgba(5,10,20,.65); }
+.rv-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 16px 8px; border-top: 5px solid var(--rack); }
+.rv-top h3 { margin: 0; font-size: 1.05rem; }
+.rv-top h3 span { color: var(--rack); }
+.rv-tabs { display: flex; gap: 6px; padding: 0 16px 8px; overflow-x: auto; flex-shrink: 0; }
+.rv-tab { flex-shrink: 0; border: 1px solid #2b3445; background: #161d29; color: #c3cddb; border-radius: 99px; padding: 5px 11px; font-size: .78rem; font-weight: 600; box-shadow: inset 3px 0 0 var(--c); }
+.rv-tab.on { background: var(--c); color: #0b0f16; border-color: var(--c); }
+.rv-tab.warn::after { content: " ⚠"; color: #fbbf24; }
+.rv-tab.err::after { content: " ⛔"; }
+.rv-status { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px 8px; }
+.rv-pill { font-size: .76rem; padding: 4px 10px; border-radius: 99px; background: #1b2433; }
+.rv-pill.ok { background: #0f3324; color: #86efac; }
+.rv-pill.warn { background: #3a2a0c; color: #fcd34d; }
+.rv-pill.err { background: #3d1414; color: #fca5a5; }
+.rv-msg { margin: 0 16px 8px; padding: 8px 12px; border-radius: 10px; font-size: .85rem; }
+.rv-msg.ok { background: #0f3324; color: #bbf7d0; }
+.rv-msg.err { background: #3d1414; color: #fecaca; }
+.rv-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 300px; gap: 12px; padding: 0 16px 16px; }
+.rv-rack { overflow-y: auto; background: #151a24; border: 3px solid #2a3142; border-top: 8px solid var(--rack); border-radius: 8px; padding: 8px; display: grid; gap: 4px; align-content: start; }
+.rv-dev { display: grid; grid-template-columns: 62px 1fr; gap: 6px; align-items: stretch; }
+.rv-u { font: 600 .7rem ui-monospace, monospace; color: #6b7891; padding-top: 6px; }
+.rv-box { background: #232b3a; border-radius: 5px; padding: 6px 8px; min-height: calc(var(--h) * 14px); border-left: 4px solid #3b4556; }
+.k-server .rv-box, .k-disk .rv-box { background: #2b3444; border-left-color: var(--rack); }
+.k-ctrl .rv-box { background: #2f2748; border-left-color: #8b5cf6; }
+.k-router .rv-box { background: #2b3341; border-left-color: #f59e0b; }
+.k-firewall .rv-box { background: #3a2222; border-left-color: #ef4444; }
+.k-odf .rv-box { background: #1e2e3a; border-left-color: #38bdf8; }
+.k-patch .rv-box { background: #121721; min-height: 0; padding: 2px 8px; font-size: .7rem; color: #5b6478; }
+.k-patch .rv-head b { font-weight: 400; }
+.rv-head { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; font-size: .82rem; }
+.rv-head b { color: #f1f5f9; }
+.rv-head span { color: #8f9bb0; font-size: .74rem; }
+.rv-ports { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 5px; }
+.rv-port { min-width: 26px; height: 20px; padding: 0 3px; border-radius: 3px; border: 2px solid #4b5568; background: #05070b; color: #7d889b; font: 600 .62rem ui-monospace, monospace; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.rv-port.m-qsfp { min-width: 32px; }
+.rv-port.m-rj45 { border-radius: 2px 2px 6px 6px; }
+.rv-port.plugged.m-rj45 { background: #1d4ed8; border-color: #60a5fa; color: #fff; }
+.rv-port.plugged.m-sfp10 { background: #b45309; border-color: #fbbf24; color: #fff; }
+.rv-port.plugged.m-sfp25 { background: #0e7490; border-color: #67e8f9; color: #fff; }
+.rv-port.plugged.m-qsfp { background: #7e22ce; border-color: #d8b4fe; color: #fff; }
+.rv-port.sel { outline: 3px solid #facc15; outline-offset: 1px; animation: rvpulse 1s infinite alternate; }
+.rv-port.fit { border-color: #22c55e; box-shadow: 0 0 6px #22c55e; color: #bbf7d0; }
+.rv-port.nofit { opacity: .3; }
+@keyframes rvpulse { to { outline-color: #fde68a; } }
+.rv-side { overflow-y: auto; display: grid; gap: 10px; align-content: start; }
+.rv-detail, .rv-legend, .rv-crac { background: #182030; border-radius: 10px; padding: 12px; font-size: .85rem; }
+.rv-detail small { color: #8f9bb0; }
+.rv-detail h4, .rv-crac h4 { margin: 2px 0 6px; font-size: .95rem; color: #fff; }
+.rv-detail p { margin: 0 0 8px; color: #c3cddb; }
+.rv-hint { color: #bbf7d0 !important; }
+.rv-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.rv-legend { display: grid; gap: 5px; }
+.rv-legend span { display: flex; align-items: center; gap: 8px; font-size: .8rem; }
+.rv-legend i.rv-port { min-width: 22px; height: 14px; cursor: default; }
+.rv-legend small { color: #8f9bb0; font-size: .74rem; }
+@media (max-width: 760px) {
+  .rv-dlg { width: 100vw; height: 100dvh; border-radius: 0; }
+  .rv-grid { grid-template-columns: 1fr; grid-template-rows: 1fr auto; padding: 0 8px 8px; }
+  .rv-side { max-height: 38dvh; }
+  .rv-dev { grid-template-columns: 40px 1fr; }
+  .rv-top, .rv-tabs, .rv-status { padding-left: 10px; padding-right: 10px; }
+  .rv-legend { display: none; }
+}

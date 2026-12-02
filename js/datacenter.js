@@ -6,6 +6,7 @@
 import * as THREE from "../vendor/three.module.min.js";
 import { mat, makeCharacter, makeNameTag, lookFromId, animateWalk, SKIN, SHIRT, HAIR, HIJAB } from "./characters.js";
 import { BOARD_W, BOARD_H, parseBlocks, layoutBoard, drawBoard } from "./board.js";
+import { devicesOf, defaultCables, peerMap, analyze } from "./hardware.js";
 
 export const RACK_TYPES = {
   network: { color: 0xf59e0b, css: "#f59e0b", led: 0xfbbf24, short: "JARINGAN" },
@@ -26,37 +27,13 @@ const LAYOUT = [
 const FRONT = -6.6, BACK = 8, HALF = 4.6;
 
 // ---------- Tekstur muka rak ----------
-const TEX_W = 256, TEX_H = 800, U0 = 30, UH = (TEX_H - 50) / 42;
+// Digambar dari daftar perangkat di hardware.js: merek, model, dan port.
+// Port berkabel diberi warna sesuai jenis konektor; port kosong tampak hitam.
+const TEX_W = 384, TEX_H = 1200, U0 = 45, UH = (TEX_H - 75) / 42;
+const PORT_CSS = { rj45: "#3b82f6", sfp10: "#f59e0b", sfp25: "#22d3ee", qsfp: "#c084fc" };
 
-function rackLayout(type) {
-  // [unit awal, tinggi unit, jenis, teks]
-  const L = [];
-  if (type === "compute") {
-    L.push([0, 1, "switch"], [1, 1, "blank"]);
-    for (let u = 2; u < 32; u += 2) L.push([u, 2, "server"]);
-    L.push([32, 1, "blank"], [33, 2, "server"], [35, 2, "server"], [37, 5, "blank"]);
-  } else if (type === "storage") {
-    L.push([0, 1, "switch"], [1, 1, "blank"]);
-    for (let u = 2; u < 34; u += 4) L.push([u, 4, "disk"]);
-    L.push([34, 2, "server"], [36, 6, "blank"]);
-  } else if (type === "network") {
-    L.push([0, 1, "patch"], [1, 1, "patch"], [2, 1, "blank"]);
-    for (let u = 3; u < 11; u++) L.push([u, 1, "switch"]);
-    L.push([11, 1, "blank"], [12, 2, "router"], [14, 2, "router"], [16, 1, "blank"], [17, 2, "firewall"], [19, 2, "firewall"], [21, 1, "blank"]);
-    for (let u = 22; u < 30; u++) L.push([u, 1, "patch"]);
-    L.push([30, 12, "blank"]);
-  } else if (type === "controller") {
-    L.push([0, 1, "switch"], [1, 1, "switch"], [2, 1, "blank"]);
-    for (let i = 0; i < 3; i++) L.push([3 + i * 2, 2, "ctrl", `CTRL-${i + 1}`]);
-    L.push([9, 1, "blank"], [10, 1, "kvm"], [11, 1, "blank"]);
-    for (let u = 12; u < 20; u += 2) L.push([u, 2, "server"]);
-    L.push([20, 22, "blank"]);
-  }
-  return L;
-}
-
-function drawRackFace(type) {
-  const c = document.createElement("canvas");
+function drawRackFace(rackId, type, peers, canvas) {
+  const c = canvas || document.createElement("canvas");
   c.width = TEX_W;
   c.height = TEX_H;
   const ctx = c.getContext("2d");
@@ -65,77 +42,109 @@ function drawRackFace(type) {
   ctx.fillRect(0, 0, TEX_W, TEX_H);
   // Rel rak dengan lubang
   ctx.fillStyle = "#2a3142";
-  ctx.fillRect(10, 20, 14, TEX_H - 30);
-  ctx.fillRect(TEX_W - 24, 20, 14, TEX_H - 30);
+  ctx.fillRect(15, 30, 21, TEX_H - 45);
+  ctx.fillRect(TEX_W - 36, 30, 21, TEX_H - 45);
   ctx.fillStyle = "#0d1118";
-  for (let y = 24; y < TEX_H - 14; y += 6) { ctx.fillRect(15, y, 4, 3); ctx.fillRect(TEX_W - 19, y, 4, 3); }
-  // Plat atas berwarna jenis rak
+  for (let y = 36; y < TEX_H - 21; y += 9) { ctx.fillRect(22, y, 6, 4); ctx.fillRect(TEX_W - 28, y, 6, 4); }
   ctx.fillStyle = accent;
-  ctx.fillRect(0, 0, TEX_W, 14);
+  ctx.fillRect(0, 0, TEX_W, 21);
   const leds = [];
-  const X0 = 26, X1 = TEX_W - 26, W = X1 - X0;
-  for (const [u, n, kind, text] of rackLayout(type)) {
-    const y = U0 + u * UH, h = n * UH - 2;
-    if (kind === "blank") {
-      ctx.fillStyle = "#10141c";
+  const X0 = 39, X1 = TEX_W - 39, W = X1 - X0;
+  // Panel kosong (blank) untuk unit yang tidak terisi
+  ctx.fillStyle = "#10141c";
+  ctx.fillRect(X0, U0, W, 42 * UH);
+  const port = (x, y, w, h, key, media) => {
+    const on = peers.has(key);
+    ctx.fillStyle = on ? PORT_CSS[media] : "#05070b";
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = on ? "#e5e7eb" : "#4b5568";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  };
+  const brand = (d, x, y, color, size = 13) => {
+    ctx.fillStyle = color;
+    ctx.font = `bold ${size}px system-ui, sans-serif`;
+    ctx.fillText(d.brand.toUpperCase(), x, y);
+    ctx.font = `${size - 2}px system-ui, sans-serif`;
+    ctx.fillText(d.model.split(" (")[0], x + ctx.measureText(d.brand.toUpperCase()).width + 30, y);
+  };
+  for (const d of devicesOf(rackId)) {
+    const y = U0 + d.u * UH, h = d.h * UH - 3;
+    const ports = d.ports;
+    if (d.kind === "patch") {
+      ctx.fillStyle = "#1d2330";
       ctx.fillRect(X0, y, W, h);
+      ctx.fillStyle = "#3a4458";
+      for (let i = 0; i < 10; i++) ctx.fillRect(X0 + 12 + i * 31, y + 4, 18, h - 8);
       continue;
     }
-    if (kind === "switch" || kind === "patch") {
-      ctx.fillStyle = kind === "switch" ? "#2b3345" : "#1d2330";
+    if (d.kind === "switch" || d.kind === "router" || d.kind === "odf") {
+      ctx.fillStyle = d.kind === "router" ? "#38414f" : d.kind === "odf" ? "#1e2e3a" : "#2b3345";
       ctx.fillRect(X0, y, W, h);
-      ctx.fillStyle = kind === "switch" ? "#9aa6bb" : "#5c6a80";
-      for (let i = 0; i < 16; i++) ctx.fillRect(X0 + 10 + i * 11, y + 3, 8, h - 7);
-      if (kind === "switch") leds.push([X1 - 10, y + h / 2, "led"]);
+      // Dua baris port kecil di sisi kanan, label merek di kiri
+      ctx.fillStyle = "#cbd5e1";
+      ctx.font = "bold 10px system-ui, sans-serif";
+      ctx.fillText(d.brand.toUpperCase(), X0 + 4, y + 11);
+      ctx.font = "9px system-ui, sans-serif";
+      ctx.fillText(d.model.split(" ")[0], X0 + 4, y + 22);
+      const px0 = X0 + 66, pw = W - 74;
+      const perRow = Math.max(1, Math.ceil(ports.length / 2));
+      const cw = Math.min(14, pw / perRow);
+      ports.forEach((p, i) => {
+        const r = ports.length > 4 ? i % 2 : 0, col = ports.length > 4 ? Math.floor(i / 2) : i;
+        port(px0 + col * cw, y + 2 + r * (h / 2 - 1), Math.max(3, cw - 1.5), h / 2 - 3, `${d.id}:${p.id}`, p.media);
+      });
+      leds.push([X0 + 52, y + h / 2, "led"]);
       continue;
     }
-    if (kind === "server" || kind === "ctrl") {
-      ctx.fillStyle = kind === "ctrl" ? "#3b2f5c" : "#c4cad6";
+    if (d.kind === "firewall") {
+      ctx.fillStyle = "#5a2b2b";
+      ctx.fillRect(X0, y, W, h);
+      brand(d, X0 + 6, y + 15, "#fee2e2", 12);
+      ports.forEach((p, i) => port(X0 + 6 + i * 12, y + h - 15, 10, 11, `${d.id}:${p.id}`, p.media));
+      leds.push([X1 - 14, y + 10, "led"]);
+      continue;
+    }
+    if (d.kind === "server" || d.kind === "ctrl") {
+      const ctrl = d.kind === "ctrl";
+      ctx.fillStyle = ctrl ? "#3b2f5c" : "#c4cad6";
       ctx.fillRect(X0, y, W, h);
       ctx.fillStyle = accent;
-      ctx.fillRect(X0, y, 6, h);
-      ctx.fillStyle = kind === "ctrl" ? "#5b4a8a" : "#9aa2b3";
-      for (let i = 0; i < 8; i++) ctx.fillRect(X0 + 14 + i * 15, y + 4, 11, h - 8);
-      ctx.fillStyle = kind === "ctrl" ? "#efe9ff" : "#3c4558";
-      if (text) { ctx.font = "bold 16px system-ui, sans-serif"; ctx.fillText(text, X0 + 140, y + h / 2 + 6); }
-      leds.push([X1 - 12, y + h / 2, "led"], [X1 - 24, y + h / 2, "power"]);
+      ctx.fillRect(X0, y, 9, h);
+      ctx.fillStyle = ctrl ? "#5b4a8a" : "#9aa2b3";
+      for (let i = 0; i < 8; i++) ctx.fillRect(X0 + 16 + i * 17, y + h / 2 + 1, 13, h / 2 - 5);
+      brand(d, X0 + 16, y + 13, ctrl ? "#efe9ff" : "#1f2937", 11);
+      ports.forEach((p, i) => port(X1 - 76 + i * 20, y + h / 2 + 2, 16, h / 2 - 6, `${d.id}:${p.id}`, p.media));
+      leds.push([X1 - 12, y + h / 4, "led"], [X1 - 26, y + h / 4, "power"]);
       continue;
     }
-    if (kind === "disk") {
+    if (d.kind === "disk") {
       ctx.fillStyle = "#222936";
       ctx.fillRect(X0, y, W, h);
       ctx.fillStyle = accent;
-      ctx.fillRect(X0, y, W, 3);
+      ctx.fillRect(X0, y, W, 4);
+      brand(d, X0 + 6, y + 18, "#d1fae5", 12);
+      const top = y + 24, bh = (h - 30) / 2;
       for (let r = 0; r < 2; r++)
         for (let i = 0; i < 12; i++) {
           ctx.fillStyle = "#4a5466";
-          ctx.fillRect(X0 + 6 + i * 16.5, y + 6 + r * (h / 2 - 2), 13, h / 2 - 9);
-          if (i % 3 === r) leds.push([X0 + 12 + i * 16.5, y + 10 + r * (h / 2 - 2), "led"]);
+          ctx.fillRect(X0 + 6 + i * 20, top + r * (bh + 2), 16, bh - 2);
+          if (i % 3 === r) leds.push([X0 + 13 + i * 20, top + 5 + r * (bh + 2), "led"]);
         }
+      ports.forEach((p, i) => port(X1 - 58 + i * 18, top + 2, 15, 15, `${d.id}:${p.id}`, p.media));
       continue;
     }
-    if (kind === "router" || kind === "firewall") {
-      ctx.fillStyle = kind === "router" ? "#38414f" : "#5a2b2b";
-      ctx.fillRect(X0, y, W, h);
-      ctx.fillStyle = "#e5e7eb";
-      ctx.font = "bold 15px system-ui, sans-serif";
-      ctx.fillText(kind === "router" ? "ROUTER" : "FIREWALL", X0 + 10, y + h / 2 + 5);
-      ctx.fillStyle = "#94a3b8";
-      for (let i = 0; i < 6; i++) ctx.fillRect(X0 + 110 + i * 14, y + 6, 10, h - 12);
-      leds.push([X1 - 12, y + h / 2, "led"]);
-      continue;
-    }
-    if (kind === "kvm") {
+    if (d.kind === "kvm") {
       ctx.fillStyle = "#0b0f16";
       ctx.fillRect(X0, y, W, h);
       ctx.fillStyle = "#1e3a5f";
-      ctx.fillRect(X0 + 40, y + 2, W - 80, h - 4);
+      ctx.fillRect(X0 + 60, y + 3, W - 120, h - 6);
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "bold 10px system-ui, sans-serif";
+      ctx.fillText("ATEN KVM", X0 + 4, y + h / 2 + 4);
     }
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  return { tex, leds };
+  return { canvas: c, leds };
 }
 
 function drawLabel(canvas, { id, sub, css, locked, lockText }) {
@@ -304,7 +313,16 @@ export function createDataCenter(container, { onRackClick, onLaptopClick } = {})
   const powerMats = [0, 1, 2].map(() => new THREE.MeshBasicMaterial({ color: 0x22c55e }));
   for (const [type, t] of Object.entries(RACK_TYPES))
     ledMats[type] = [0, 1, 2, 3].map(() => new THREE.MeshBasicMaterial({ color: t.led }));
-  const faceCache = {};
+  const faceCache = {}; // rackId -> {canvas, tex, leds, type}
+  const DEFAULT_PEERS = peerMap(defaultCables());
+  let cableSig = "default";
+  function repaintFaces(cables) {
+    const sig = cables ? JSON.stringify(cables) : "default";
+    if (sig === cableSig) return;
+    cableSig = sig;
+    const peers = cables ? peerMap(cables) : DEFAULT_PEERS;
+    for (const [rid, f] of Object.entries(faceCache)) { drawRackFace(rid, f.type, peers, f.canvas); f.tex.needsUpdate = true; }
+  }
   const bodyMat = mat(0x1a1f2b, { roughness: 0.5, metalness: 0.3 });
   const sideGeo = new THREE.BoxGeometry(RACK_W, RACK_H, RACK_D);
 
@@ -321,14 +339,18 @@ export function createDataCenter(container, { onRackClick, onLaptopClick } = {})
     body.castShadow = body.receiveShadow = true;
     group.add(body);
 
-    if (!faceCache[type]) faceCache[type] = drawRackFace(type);
-    const face = new THREE.Mesh(new THREE.PlaneGeometry(RACK_W - 0.04, RACK_H - 0.04), new THREE.MeshStandardMaterial({ map: faceCache[type].tex, roughness: 0.55, metalness: 0.2 }));
+    const fc = drawRackFace(id, type, DEFAULT_PEERS);
+    const ftex = new THREE.CanvasTexture(fc.canvas);
+    ftex.colorSpace = THREE.SRGBColorSpace;
+    ftex.anisotropy = 8;
+    faceCache[id] = { ...fc, tex: ftex, type };
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(RACK_W - 0.04, RACK_H - 0.04), new THREE.MeshStandardMaterial({ map: ftex, roughness: 0.55, metalness: 0.2 }));
     face.position.set(0, RACK_H / 2, RACK_D / 2 + 0.003);
     group.add(face);
 
     // LED berkedip
     const leds = new THREE.Group();
-    faceCache[type].leds.forEach(([px, py, kind], i) => {
+    fc.leds.forEach(([px, py, kind], i) => {
       const m = new THREE.Mesh(ledGeo, kind === "power" ? powerMats[i % 3] : ledMats[type][(i + id.length) % 4]);
       m.position.set(((px / TEX_W) - 0.5) * (RACK_W - 0.04), RACK_H / 2 + (0.5 - py / TEX_H) * (RACK_H - 0.04), RACK_D / 2 + 0.006);
       leds.add(m);
@@ -975,6 +997,7 @@ export function createDataCenter(container, { onRackClick, onLaptopClick } = {})
       marker.visible = lapTag.visible = practice;
       if (!st) {
         power = null;
+        repaintFaces(null);
         for (const c of cracs) if (!c.on) { c.on = true; c.face.material.map = cracTex.on; }
         for (const r of racks) { r.ledGroup.visible = true; r.busy = false; if (r.sub !== r.baseSub) { r.sub = r.baseSub; paintLabel(r); } }
         updateFocusTargets();
@@ -982,6 +1005,8 @@ export function createDataCenter(container, { onRackClick, onLaptopClick } = {})
       }
       focus = null;
       power = st.dc;
+      repaintFaces(st.cables || null);
+      const netState = analyze(st.cables || defaultCables(), st.dc);
       for (const c of cracs) {
         const on = !!power[c.id];
         if (on !== c.on) { c.on = on; c.face.material.map = on ? cracTex.on : cracTex.off; }
@@ -998,6 +1023,8 @@ export function createDataCenter(container, { onRackClick, onLaptopClick } = {})
           r.busy = n > 0;
           if (n) sub = `${n} volume EBS`;
         }
+        const link = netState.racks[r.id];
+        if (!off && link && !link.fabric) { sub = "⚠ Terputus"; r.busy = false; }
         r.overlay.visible = off;
         r.ledGroup.visible = !off;
         const lockText = off ? "⏻ MATI" : "";

@@ -7,6 +7,14 @@ import { joinClass } from "./presence.js";
 import { speakIndonesian, indonesianVoice, installHint } from "./voice.js";
 import { createCloud } from "./cloudsim.js";
 import { createConsole } from "./console.js";
+import { createRackView } from "./rackview.js";
+import { rackSummary } from "./hardware.js";
+
+const rackView = createRackView(document.querySelector("#rackview"));
+function openRackView(course, rackId) {
+  const { cloud } = getCloud(course);
+  rackView.open(rackId, { cloud, editable: labMode === "practice" });
+}
 
 const $ = (s) => document.querySelector(s);
 const store = {
@@ -355,6 +363,7 @@ function getCloud(course) {
   const con = createConsole($("#console"), cloud, {
     getSteps: () => practiceCtx?.stepsInfo(),
     onClose: () => { $("#console").close(); room?.setView("laptop"); syncViewButtons(); },
+    onOpenRack: (id) => openRackView(course, id),
   });
   cloud.subscribe((state, ev) => {
     if (!practiceCtx || practiceCtx.course !== course) return;
@@ -478,6 +487,10 @@ async function renderLab(courseId, mode = "materi") {
       parts.innerHTML = "";
       const goto = $("#rack-goto");
       goto.hidden = true;
+      const ports = $("#rack-ports");
+      ports.hidden = labMode !== "practice" && r.locked;
+      ports.textContent = labMode === "practice" ? "🔌 Cabut/pasang kabel" : "🔌 Perangkat & port";
+      ports.onclick = () => openRackView(course, r.id);
       if (labMode === "practice" && r.locked) {
         $("#rack-id").textContent = `${r.id} · ⏻ mati`;
         $("#rack-text").textContent = `${info.text} Rak ini sedang mati. Nyalakan lewat laptop, menu Data Center.`;
@@ -485,6 +498,12 @@ async function renderLab(courseId, mode = "materi") {
         $("#rack-text").textContent = `Rak ini dibahas di Materi ${idx + 1}. Selesaikan materi sebelumnya untuk membukanya.`;
       } else {
         $("#rack-text").textContent = info.text;
+        for (const t of rackSummary(r.id)) {
+          const li = document.createElement("li");
+          li.className = "hw";
+          li.textContent = t;
+          parts.appendChild(li);
+        }
         for (const t of info.parts || []) {
           const li = document.createElement("li");
           li.textContent = t;

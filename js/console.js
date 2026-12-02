@@ -20,7 +20,7 @@ const pill = (text, kind) => h("span", { class: `cx-pill ${kind}` }, text);
 const stateKind = { running: "ok", pending: "warn", stopping: "warn", stopped: "off", terminated: "off" };
 const stateLabel = { running: "running", pending: "pending", stopping: "stopping", stopped: "stopped", terminated: "terminated" };
 
-export function createConsole(dialog, cloud, { getSteps, onClose } = {}) {
+export function createConsole(dialog, cloud, { getSteps, onClose, onOpenRack } = {}) {
   const S = () => cloud.state;
   let page = "home", sub = "instances";
   let connectFor = null; // id instans yang sedang dipilih untuk SSH
@@ -126,15 +126,26 @@ export function createConsole(dialog, cloud, { getSteps, onClose } = {}) {
       const groups = [["support", "Pendingin"], ["network", "Jaringan"], ["controller", "Controller / control plane"], ["compute", "Compute (host EC2)"], ["storage", "Storage (EBS & S3)"]];
       const anyCrac = s.dc["CRAC-1"] || s.dc["CRAC-2"];
       const hot = RACKS.some((r) => (r.type === "compute" || r.type === "storage") && s.dc[r.id]);
+      const net = cloud.net();
+      const linkText = (r) => {
+        const x = net.racks[r.id];
+        if (r.id === "NET-02") return s.dc[r.id] ? (net.internet ? ` · 🌐 internet ${net.ispLinks} ISP` : " · ⚠ internet putus") : "";
+        if (!x || !s.dc[r.id]) return "";
+        return !x.fabric ? " · ⚠ terputus dari spine" : x.redundant ? " · 🔗 2 uplink" : " · ⚠ 1 uplink";
+      };
       return [
         h("h2", {}, "Data Center · sisi penyedia"),
         h("p", { class: "cx-muted" }, "Menu ini biasanya hanya untuk teknisi penyedia cloud (di AWS, pelanggan tidak bisa menyentuh rak). Di praktikum ini kamu berperan sebagai teknisi data center."),
+        net.problems.length ? card("⚠ Masalah kabel & jaringan fisik", h("ul", { class: "cx-problems" }, net.problems.map((p) => h("li", { class: p.level }, p.text, onOpenRack ? h("button", { class: "cx-where", onclick: () => onOpenRack(p.rack) }, "→ buka rak") : null))),
+          btn("Kembalikan semua kabel ke susunan standar", () => run(cloud.resetCables()), "cx-btn ghost small")) : null,
         h("div", { class: "cx-temp" }, anyCrac ? `❄ Udara masuk rak 18 °C · udara balik ${hot ? "32" : "24"} °C` : "⚠ Pendingin mati: jangan nyalakan server sebelum CRAC aktif."),
         ...groups.map(([type, title]) => card(title,
           h("div", { class: "cx-racks" }, RACKS.filter((r) => r.type === type).map((r) =>
             h("div", { class: `cx-rack ${s.dc[r.id] ? "on" : ""}` },
-              h("div", {}, h("b", {}, r.id), h("small", {}, r.role + (type === "compute" && s.dc[r.id] ? ` · ${cloud.hostLoad(r.id)} instans` : ""))),
-              btn(s.dc[r.id] ? "⏻ Matikan" : "⏻ Nyalakan", () => run(cloud.power(r.id, !s.dc[r.id])), s.dc[r.id] ? "cx-btn ghost" : "cx-btn"))
+              h("div", {}, h("b", {}, r.id), h("small", {}, r.role + (type === "compute" && s.dc[r.id] ? ` · ${cloud.hostLoad(r.id)} instans` : "") + linkText(r))),
+              h("div", { class: "cx-rack-btns" },
+                type !== "support" && onOpenRack ? btn("🔌 Port", () => onOpenRack(r.id), "cx-btn ghost small") : null,
+                btn(s.dc[r.id] ? "⏻ Matikan" : "⏻ Nyalakan", () => run(cloud.power(r.id, !s.dc[r.id])), s.dc[r.id] ? "cx-btn ghost" : "cx-btn")))
           )),
           type === "compute" || type === "storage" ? btn(`Nyalakan semua rak ${type}`, () => run(cloud.powerAll(type)), "cx-btn ghost small") : null)),
       ];

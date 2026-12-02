@@ -1,3 +1,4 @@
+import { analyze, peerMap } from "./hardware.js";
 // Data mata kuliah. Untuk menambah mata kuliah baru, salin satu objek di bawah
 // lalu ganti isinya. Setiap materi punya: judul, ringkasan (diucapkan guru),
 // isi (HTML sederhana), dan kuis singkat. Materi berikutnya terbuka setelah
@@ -56,6 +57,18 @@ export const COURSES = [
           { text: "Nyalakan switch spine <b>NET-01</b> lalu router border <b>NET-02</b>", where: ["dc"], check: (s) => s.dc["NET-01"] && s.dc["NET-02"] },
           { text: "Nyalakan rak controller <b>CTRL-01</b> (control plane & API)", where: ["dc"], check: (s) => s.dc["CTRL-01"] },
           { text: "Nyalakan semua rak compute <b>CMP-01–06</b> dan storage <b>STO-01–03</b>", where: ["dc"], check: (s) => ["CMP-01", "CMP-02", "CMP-03", "CMP-04", "CMP-05", "CMP-06", "STO-01", "STO-02", "STO-03"].every((r) => s.dc[r]) },
+        ],
+      },
+      {
+        title: "Kabel & Port: Redundansi Jaringan Fisik",
+        after: 3,
+        say: "Sekarang kita periksa kabelnya. Setiap rak punya dua kabel uplink ke dua switch spine. Coba cabut satu, lalu lihat apa yang terjadi. Klik rak, lalu pilih cabut pasang kabel.",
+        intro: "Klik sebuah rak di ruangan, lalu <b>🔌 Cabut/pasang kabel</b> (atau tombol <b>🔌 Port</b> di menu Data Center laptop). Klik port berkabel untuk mencabut, klik port kosong lalu port tujuan untuk memasang. Konektor harus cocok: QSFP28 ke QSFP28, SFP ke SFP, RJ45 ke RJ45.",
+        steps: [
+          { text: "Di rak compute (mis. <b>CMP-03</b>), cabut <b>satu</b> kabel uplink switch leaf Arista (port <b>Et49</b> atau <b>Et50</b>). Rak tetap online lewat spine yang lain", where: ["dc"], check: (s) => !!s.flags.sawRedundancy },
+          { text: "Cabut juga uplink yang tersisa. Rak itu terputus total: EC2 tidak bisa memakai host di dalamnya", where: ["dc"], check: (s) => !!s.flags.sawIsolation },
+          { text: "Pasang kembali: <b>Et49 → SPINE-1</b> dan <b>Et50 → SPINE-2</b> (port <b>Eth1/…</b> mana saja yang kosong). Semua rak harus punya 2 uplink ke 2 spine", where: ["dc"], check: (s) => s.flags.sawIsolation && analyze(s.cables || [], s.dc).allRedundant },
+          { text: "Di rak <b>NET-02</b>, sambungkan port <b>ISP-B</b> di panel ODF ke port SFP+ <b>xe-0/1/…</b> yang kosong di router Juniper MX204 agar internet punya jalur cadangan", where: ["dc"], check: (s) => !!peerMap(s.cables || []).get("NET-02.ODF:ISP-B")?.startsWith("NET-02.BR1:xe-") && analyze(s.cables || [], s.dc).internet },
         ],
       },
       {
