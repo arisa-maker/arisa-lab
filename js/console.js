@@ -93,6 +93,14 @@ export function createConsole(dialog, cloud, { getSteps, onClose, onOpenRack } =
   const val = (k) => pageEl.querySelector(`[data-k="${k}"]`)?.value ?? "";
   const field = (label, input, hint) => h("label", { class: "cx-field" }, h("span", {}, label), input, hint ? h("small", {}, hint) : null);
   const input = (k, attrs = {}) => h("input", { "data-k": k, ...attrs });
+  // Enter di kotak isian = klik tombol pertama di baris yang sama (seperti formulir biasa).
+  dialog.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || e.isComposing) return;
+    const t = e.target;
+    if (!(t instanceof HTMLInputElement) || !t.dataset.k || t.closest("form") || ["checkbox", "radio"].includes(t.type)) return;
+    const b = t.closest(".cx-row")?.querySelector("button.cx-btn");
+    if (b) { e.preventDefault(); b.click(); }
+  });
   const select = (k, options, attrs = {}) => h("select", { "data-k": k, ...attrs }, options);
   const btn = (text, onclick, cls = "cx-btn") => h("button", { class: cls, onclick }, text);
   const card = (title, ...kids) => h("section", { class: "cx-card" }, title ? h("h3", {}, title) : null, ...kids);
@@ -159,7 +167,7 @@ export function createConsole(dialog, cloud, { getSteps, onClose, onOpenRack } =
           s.iam.rootMfa
             ? h("p", {}, pill("MFA aktif", "ok"), " Akun root terlindungi. Pakai user IAM untuk pekerjaan sehari-hari.")
             : h("div", {},
-                h("p", { class: "cx-muted" }, "Pindai kode QR dengan aplikasi authenticator. Di simulasi ini, aplikasinya menampilkan kode:"),
+                h("p", { class: "cx-muted" }, "Di dunia nyata kamu memindai kode QR dengan aplikasi authenticator di ponsel. Di simulasi ini tidak perlu ponsel: ketik 6 angka di bawah ini, lalu tekan Aktifkan MFA."),
                 h("div", { class: "cx-mfa" }, "📱 ", h("b", {}, mfaCode)),
                 h("div", { class: "cx-row" }, field("Kode MFA", input("mfa", { inputmode: "numeric", maxlength: 6, placeholder: "6 digit" })),
                   btn("Aktifkan MFA", () => run(cloud.enableMfa(val("mfa"), mfaCode)))))),

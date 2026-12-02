@@ -205,7 +205,7 @@ export function createCloud(key) {
 
     // ---------- IAM ----------
     enableMfa(code, expected) {
-      if (String(code).trim() !== String(expected)) return fail("Kode MFA salah. Masukkan 6 digit yang tampil di aplikasi authenticator.");
+      if (String(code).replace(/\D/g, "") !== String(expected)) return fail(`Kode MFA salah. Ketik 6 angka yang tampil di kotak 📱 (${expected}), bukan kode dari aplikasi di ponselmu.`);
       s.iam.rootMfa = true;
       return ok("MFA virtual aktif untuk akun root. Login root sekarang butuh kode dari ponsel.", { type: "iam" });
     },

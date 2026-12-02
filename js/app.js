@@ -664,7 +664,11 @@ function startPractice(course, materiDone) {
   }
 
   function openLaptop() {
-    if (!isOpen(pcur)) return;
+    if (!isOpen(pcur)) {
+      const why = materiDone < P[pcur].after ? `selesaikan Materi ${P[pcur].after} dulu` : `selesaikan praktikum ${pdone + 1} (${P[pdone].title}) dulu`;
+      toast(`🔒 Praktikum ${pcur + 1} masih terkunci: ${why}.`, 5000);
+      return;
+    }
     con.open();
   }
 
