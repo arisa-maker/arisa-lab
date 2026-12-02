@@ -8,4 +8,6 @@ export const CONFIG = {
   // Identitas diminta setelah materi ke-berapa selesai.
   // 0 = diminta sebelum materi pertama, 1 = materi pertama boleh tanpa identitas.
   askIdentityAfter: 1,
+  // Pengenal unik aplikasi untuk fitur kenalan (P2P). Ganti bila membuat salinan situs.
+  appId: "arisa-maker/virtual-lab",
 };

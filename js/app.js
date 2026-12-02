@@ -1,31 +1,47 @@
 import { COURSES } from "./courses.js";
 import { CONFIG } from "./config.js";
 import { createClassroom } from "./scene.js";
+import { createBuilding } from "./building.js";
+import { joinClass } from "./presence.js";
 
 const $ = (s) => document.querySelector(s);
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+  del(k) { try { localStorage.removeItem(k); } catch {} },
 };
+const MODE = new URLSearchParams(location.search).get("mode") === "local" ? "local" : "p2p";
+
+// Ciri avatar tetap per browser
+let lookId = store.get("vl-look", null);
+if (!lookId) { lookId = Math.random().toString(36).slice(2, 12); store.set("vl-look", lookId); }
+
+function toast(text) {
+  const t = document.createElement("div");
+  t.className = "toast";
+  t.textContent = text;
+  $("#toasts").appendChild(t);
+  setTimeout(() => t.remove(), 4500);
+}
 
 // ---------- Identitas ----------
 const getUser = () => store.get("vl-user", null);
-function setUser(u) { store.set("vl-user", u); renderUserChip(); }
+function setUser(u) { u ? store.set("vl-user", u) : store.del("vl-user"); onUserChanged(); }
 
 function renderUserChip() {
   const u = getUser();
-  const chip = $("#user-chip");
-  if (!u) { chip.hidden = true; return; }
-  chip.hidden = false;
-  chip.querySelector(".name").textContent = u.name;
-  chip.querySelector(".via").textContent = u.via === "google" ? "Google" : u.email;
+  $("#user-chip").hidden = !u;
+  $("#login").hidden = !!u;
+  if (u) $("#user-chip .name").textContent = u.name;
 }
-$("#logout").addEventListener("click", () => { localStorage.removeItem("vl-user"); renderUserChip(); });
+$("#logout").addEventListener("click", () => setUser(null));
+$("#login").addEventListener("click", () => askIdentity());
 
 let identityResolve = null;
 function askIdentity() {
-  const dlg = $("#identity");
-  dlg.showModal();
+  const u = getUser();
+  if (u) { $("#id-name").value = u.name; $("#id-email").value = u.email || ""; $("#id-intro").value = u.intro || ""; }
+  $("#identity").showModal();
   setupGoogle();
   return new Promise((res) => (identityResolve = res));
 }
@@ -34,14 +50,15 @@ $("#identity-form").addEventListener("submit", (e) => {
   const name = $("#id-name").value.trim();
   const email = $("#id-email").value.trim();
   if (!name || !/^\S+@\S+\.\S+$/.test(email)) return;
-  finishIdentity({ name, email, via: "form" });
+  finishIdentity({ name, email, intro: $("#id-intro").value.trim(), via: "form" });
 });
-$("#identity-cancel").addEventListener("click", () => { $("#identity").close(); identityResolve?.(null); });
+$("#identity-cancel").addEventListener("click", () => { $("#identity").close(); identityResolve?.(null); identityResolve = null; });
 
 function finishIdentity(u) {
   setUser({ ...u, at: new Date().toISOString() });
   $("#identity").close();
   identityResolve?.(u);
+  identityResolve = null;
 }
 
 let googleReady = false;
@@ -58,7 +75,7 @@ function setupGoogle() {
       client_id: CONFIG.googleClientId,
       callback: ({ credential }) => {
         const p = JSON.parse(decodeURIComponent(escape(atob(credential.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")))));
-        finishIdentity({ name: p.name, email: p.email, via: "google" });
+        finishIdentity({ name: p.name, email: p.email, intro: $("#id-intro").value.trim(), via: "google" });
       },
     });
     google.accounts.id.renderButton($("#google-btn"), { theme: "outline", size: "large", text: "signin_with", locale: "id" });
@@ -71,13 +88,18 @@ function setupGoogle() {
 let voiceOn = store.get("vl-voice", false);
 const voiceBtn = $("#voice");
 function renderVoice() { voiceBtn.textContent = voiceOn ? "🔊 Suara guru: aktif" : "🔇 Suara guru: mati"; voiceBtn.setAttribute("aria-pressed", voiceOn); }
-voiceBtn.addEventListener("click", () => { voiceOn = !voiceOn; store.set("vl-voice", voiceOn); if (!voiceOn) speechSynthesis?.cancel(); renderVoice(); });
+voiceBtn.addEventListener("click", () => { voiceOn = !voiceOn; store.set("vl-voice", voiceOn); if (!voiceOn) window.speechSynthesis?.cancel(); renderVoice(); });
 renderVoice();
 
+let bubbleTimer = 0;
 function speak(text, room) {
-  $("#bubble").textContent = text;
-  $("#bubble").hidden = false;
+  const bubble = $("#bubble");
+  bubble.textContent = text;
+  bubble.hidden = false;
+  bubble.classList.remove("fade");
   const ms = Math.max(2500, text.length * 65);
+  clearTimeout(bubbleTimer);
+  bubbleTimer = setTimeout(() => bubble.classList.add("fade"), ms + 2500);
   room.talk(ms);
   if (voiceOn && "speechSynthesis" in window) {
     speechSynthesis.cancel();
@@ -85,48 +107,199 @@ function speak(text, room) {
     u.lang = "id-ID";
     const v = speechSynthesis.getVoices().find((v) => v.lang?.startsWith("id"));
     if (v) u.voice = v;
-    u.onend = () => room.stopTalk();
+    u.onend = () => { room.stopTalk(); clearTimeout(bubbleTimer); bubbleTimer = setTimeout(() => bubble.classList.add("fade"), 2000); };
     room.talk(60000);
     speechSynthesis.speak(u);
   }
 }
 
-// ---------- Halaman depan ----------
+// ---------- Gedung (lorong) ----------
+let building = null;
+let lastCourse = null;
+function showDoorCard(c) {
+  const card = $("#door-card");
+  if (!c) { card.hidden = true; return; }
+  card.hidden = false;
+  card.style.setProperty("--accent", c.color);
+  $("#door-code").textContent = `${c.code} · ${c.teacher}`;
+  $("#door-title").textContent = c.title;
+  const done = store.get(`vl-progress-${c.id}`, 0);
+  $("#door-desc").textContent = c.comingSoon
+    ? "Kelas ini segera dibuka."
+    : `${c.description} ${done ? `Progres: ${done}/${c.modules.length} materi.` : ""}`;
+  const btn = $("#door-enter");
+  btn.disabled = !!c.comingSoon;
+  btn.textContent = c.comingSoon ? "Segera dibuka" : done ? "Lanjutkan belajar" : "Masuk kelas";
+  btn.onclick = () => (location.hash = `kelas-${c.id}`);
+}
+
 function renderHome() {
   $("#home").hidden = false;
   $("#lab").hidden = true;
-  const list = $("#course-list");
-  list.innerHTML = "";
-  for (const c of COURSES) {
-    const done = store.get(`vl-progress-${c.id}`, 0);
-    const a = document.createElement("a");
-    a.className = "course-card";
-    a.href = `#kelas-${c.id}`;
-    a.style.setProperty("--accent", c.color);
-    a.innerHTML = `
-      <span class="code">${c.code}</span>
-      <h3>${c.title}</h3>
-      <p>${c.description}</p>
-      <div class="meta"><span>👩‍🏫 ${c.teacher}</span><span>${c.modules.length} materi</span></div>
-      <div class="bar"><i style="width:${(done / c.modules.length) * 100}%"></i></div>
-      <span class="go">${done ? (done >= c.modules.length ? "Selesai ✓ Buka lagi" : "Lanjutkan belajar →") : "Masuk kelas →"}</span>`;
-    list.appendChild(a);
+  room?.pause();
+  if (!building) {
+    building = createBuilding($("#building"), COURSES, {
+      onNearDoor: showDoorCard,
+      onEnter: (c) => (location.hash = `kelas-${c.id}`),
+    });
+    for (const b of document.querySelectorAll(".pad button")) {
+      const k = b.dataset.k;
+      const on = (e) => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); building.hold(k, true); };
+      const off = () => building.hold(k, false);
+      b.addEventListener("pointerdown", on);
+      b.addEventListener("pointerup", off);
+      b.addEventListener("pointercancel", off);
+      b.addEventListener("contextmenu", (e) => e.preventDefault());
+    }
+    const ul = $("#course-list");
+    for (const c of COURSES) {
+      const li = document.createElement("li");
+      const b = document.createElement("button");
+      b.innerHTML = `<i style="background:${c.color}"></i><span></span><small></small>`;
+      b.querySelector("span").textContent = c.title;
+      b.querySelector("small").textContent = c.comingSoon ? "Segera" : `${c.modules.length} materi`;
+      b.addEventListener("click", () => { building.walkToCourse(c.id); $("#directory").open = false; });
+      li.appendChild(b);
+      ul.appendChild(li);
+    }
+  }
+  const u = getUser();
+  building.setName(u?.name || "", lookId);
+  if (lastCourse) building.placeAtCourse(lastCourse);
+  building.resume();
+}
+
+// ---------- Kelas & teman sekelas ----------
+let room = null;
+let presence = null;
+let presenceCourse = null;
+let offs = [];
+
+function leavePresence() {
+  offs.forEach((f) => f());
+  offs = [];
+  presence?.leave();
+  presence = null;
+  presenceCourse = null;
+}
+
+function renderMates() {
+  const u = getUser();
+  const list = presence ? presence.people() : [];
+  $("#mates-count").textContent = list.length;
+  $("#join-mates").hidden = !!u;
+  $("#chat").hidden = !presence;
+  $("#mates-status").textContent = !u
+    ? "Isi nama agar teman sekelas bisa melihat dan menyapamu."
+    : !presence
+      ? "Menghubungkan…"
+      : list.length
+        ? "Sapa mereka, atau kirim salam ke seluruh kelas."
+        : "Belum ada teman lain di kelas ini. Ajak teman membuka kelas yang sama.";
+  const ul = $("#mates-list");
+  ul.innerHTML = "";
+  for (const p of list) {
+    const li = document.createElement("li");
+    li.innerHTML = `<div><b></b><small></small></div><button class="pill small">👋 Sapa</button>`;
+    li.querySelector("b").textContent = p.name;
+    li.querySelector("small").textContent = p.intro || "";
+    li.querySelector("button").addEventListener("click", () => {
+      presence?.wave(p.id);
+      room.wave(presence.selfId);
+      addChat({ name: "Kamu", text: `menyapa ${p.name} 👋`, self: true });
+    });
+    ul.appendChild(li);
+  }
+  if (room) {
+    const self = u && presence ? [{ id: presence.selfId, name: u.name, look: lookId, self: true }] : [];
+    room.setPeople([...self, ...list]);
   }
 }
 
-// ---------- Kelas ----------
-let room = null;
+function addChat({ name, text, self }) {
+  const li = document.createElement("li");
+  if (self) li.className = "self";
+  li.innerHTML = "<b></b> <span></span>";
+  li.querySelector("b").textContent = name;
+  li.querySelector("span").textContent = text;
+  const log = $("#chat-log");
+  log.appendChild(li);
+  while (log.children.length > 50) log.firstChild.remove();
+  log.scrollTop = log.scrollHeight;
+}
+
+async function enterPresence(course) {
+  const u = getUser();
+  if (!u || presenceCourse === course.id) { renderMates(); return; }
+  leavePresence();
+  presenceCourse = course.id;
+  $("#chat-log").innerHTML = "";
+  renderMates();
+  try {
+    const p = await joinClass(course.id, { name: u.name, intro: u.intro, look: lookId }, { appId: CONFIG.appId, mode: MODE });
+    if (presenceCourse !== course.id) return p.leave();
+    presence = p;
+    offs.push(
+      p.onPeople(() => renderMates()),
+      p.onMessage((m) => {
+        if (m.kind === "wave") {
+          room.wave(m.from);
+          if (m.toMe) toast(`${m.name} menyapa kamu 👋`);
+          addChat({ name: m.name, text: m.toMe ? "menyapa kamu 👋" : "melambaikan tangan 👋" });
+        } else {
+          room.say(m.from, m.text);
+          addChat({ name: m.name, text: m.text });
+        }
+      })
+    );
+    renderMates();
+  } catch (e) {
+    console.warn(e);
+    presenceCourse = null;
+    $("#mates-status").textContent = "Fitur kenalan belum bisa tersambung di jaringan ini.";
+  }
+}
+
+$("#join-mates").addEventListener("click", () => askIdentity());
+$("#chat-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const input = $("#chat-input");
+  const text = input.value.trim();
+  if (!text || !presence) return;
+  presence.sendChat(text);
+  room.say(presence.selfId, text);
+  addChat({ name: "Kamu", text, self: true });
+  input.value = "";
+});
+
+function onUserChanged() {
+  renderUserChip();
+  const u = getUser();
+  if (!u) leavePresence();
+  else if (presence) presence.setProfile({ name: u.name, intro: u.intro, look: lookId });
+  const course = COURSES.find((c) => c.id === presenceCourse) || currentCourse;
+  if (!$("#lab").hidden && course) enterPresence(course);
+  else renderMates();
+  if (building && !$("#home").hidden) building.setName(u?.name || "", lookId);
+}
+
+let currentCourse = null;
 async function renderLab(courseId) {
   const course = COURSES.find((c) => c.id === courseId);
-  if (!course) return (location.hash = "beranda");
+  if (!course || course.comingSoon) { location.hash = "beranda"; return; }
+  currentCourse = course;
+  lastCourse = course.id;
   $("#home").hidden = true;
   $("#lab").hidden = false;
+  building?.pause();
   document.documentElement.style.setProperty("--accent", course.color);
   $("#lab-title").textContent = `${course.code} · ${course.title}`;
   if (!room) room = createClassroom($("#stage"));
+  room.resume();
+  enterPresence(course);
 
   const key = `vl-progress-${course.id}`;
-  let done = store.get(key, 0); // jumlah materi yang sudah lulus
+  let done = store.get(key, 0);
   let current = Math.min(done, course.modules.length - 1);
 
   function renderList() {
@@ -149,11 +322,16 @@ async function renderLab(courseId) {
   function show() {
     renderList();
     const m = course.modules[current];
-    room.setBoard(`${current + 1}. ${m.title}`, course.title, course.color);
+    const pages = room.setBoardContent({
+      title: `${current + 1}. ${m.title}`,
+      label: `${course.code} · ${course.title} · Materi ${current + 1} dari ${course.modules.length}`,
+      color: course.color,
+      html: m.body,
+    });
+    setupPager(pages);
     room.raiseHand(false);
     $("#module-num").textContent = `Materi ${current + 1} dari ${course.modules.length}`;
     $("#module-title").textContent = m.title;
-    $("#module-body").innerHTML = m.body;
     renderQuiz(m);
     speak(m.say, room);
     $("#panel").scrollTop = 0;
@@ -183,7 +361,11 @@ async function renderLab(courseId) {
           if (current + 1 >= CONFIG.askIdentityAfter && !getUser() && current + 1 < course.modules.length) {
             fb.textContent = "Benar! Isi identitas singkat untuk membuka materi berikutnya.";
             const u = await askIdentity();
-            if (!u) { fb.textContent = "Benar! Materi berikutnya terbuka setelah Anda mengisi nama dan email."; opts.querySelectorAll("button").forEach((x) => (x.disabled = false)); return; }
+            if (!u) {
+              fb.textContent = "Benar! Materi berikutnya terbuka setelah Anda mengisi nama dan email.";
+              opts.querySelectorAll("button").forEach((x) => (x.disabled = false));
+              return;
+            }
           }
           done = current + 1;
           store.set(key, done);
@@ -194,7 +376,7 @@ async function renderLab(courseId) {
           speak("Tepat sekali! Kalian siap ke materi berikutnya.", room);
         } else {
           const u = getUser();
-          fb.innerHTML = `Selamat${u ? ", " + u.name : ""}! 🎓 Semua materi ${course.title} sudah selesai.`;
+          fb.textContent = `Selamat${u ? ", " + u.name : ""}! 🎓 Semua materi ${course.title} sudah selesai.`;
           speak(`Luar biasa${u ? ", " + u.name : ""}! Kamu sudah menyelesaikan semua materi. Terima kasih sudah belajar bersama.`, room);
         }
         renderList();
@@ -204,20 +386,46 @@ async function renderLab(courseId) {
     if (!passed) setTimeout(() => room.raiseHand(true), 1500);
   }
 
-  // Identitas sebelum materi pertama bila dikonfigurasi
   if (CONFIG.askIdentityAfter === 0 && !getUser()) {
     const u = await askIdentity();
-    if (!u) return (location.hash = "beranda");
+    if (!u) { location.hash = "beranda"; return; }
   }
   show();
 }
 
+// ---------- Papan tulis: halaman & tampilan ----------
+let boardPage = 0, boardPages = 1;
+function setupPager(n) {
+  boardPages = n;
+  boardPage = 0;
+  $("#board-pager").hidden = n <= 1;
+  renderPager();
+}
+function renderPager() {
+  $("#page-label").textContent = `Papan ${boardPage + 1}/${boardPages}`;
+  $("#page-prev").disabled = boardPage === 0;
+  $("#page-next").disabled = boardPage >= boardPages - 1;
+}
+$("#page-prev").addEventListener("click", () => { if (boardPage > 0) { boardPage--; room.setBoardPage(boardPage); renderPager(); } });
+$("#page-next").addEventListener("click", () => { if (boardPage < boardPages - 1) { boardPage++; room.setBoardPage(boardPage); renderPager(); } });
+$("#board-zoom-btn").addEventListener("click", () => {
+  $("#board-zoom-img").src = room.getBoardImage();
+  $("#board-zoom-page").textContent = boardPages > 1 ? `Papan ${boardPage + 1}/${boardPages}` : "";
+  $("#board-zoom").showModal();
+});
+$("#board-zoom-close").addEventListener("click", () => $("#board-zoom").close());
+$("#view-toggle").addEventListener("click", () => {
+  const v = room.getView() === "board" ? "class" : "board";
+  room.setView(v);
+  $("#view-toggle").textContent = v === "board" ? "👀 Lihat seluruh kelas" : "📋 Fokus ke papan tulis";
+});
+
 // ---------- Router ----------
 function route() {
-  speechSynthesis?.cancel?.();
+  window.speechSynthesis?.cancel();
   const m = location.hash.match(/^#kelas-([\w-]+)/);
   if (m) renderLab(m[1]);
-  else renderHome();
+  else { leavePresence(); currentCourse = null; renderHome(); }
 }
 window.addEventListener("hashchange", route);
 document.title = CONFIG.siteTitle;

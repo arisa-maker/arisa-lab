@@ -2,65 +2,118 @@
 <html lang="id">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Virtual Lab</title>
-  <meta name="description" content="Virtual lab mata kuliah dengan kelas 3D, guru dan mahasiswa virtual." />
+  <meta name="description" content="Virtual lab mata kuliah dengan gedung dan ruang lab 3D, guru dan mahasiswa virtual." />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧪</text></svg>" />
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
   <header class="topbar">
     <a href="#beranda" class="brand">🧪 Virtual Lab</a>
-    <div id="user-chip" class="user-chip" hidden>
-      <span>👤 <b class="name"></b> <small class="via"></small></span>
-      <button id="logout" class="link">Keluar</button>
+    <div class="top-right">
+      <div id="user-chip" class="user-chip" hidden>
+        <span>👤 <b class="name"></b></span>
+        <button id="logout" class="link">Keluar</button>
+      </div>
+      <button id="login" class="pill">Isi identitas</button>
     </div>
   </header>
 
   <main id="home">
-    <section class="hero">
-      <h1>Belajar di kelas virtual, kapan saja.</h1>
-      <p>Pilih kelas, dengarkan guru virtual, dan buka materi satu per satu. Tidak perlu membuat akun, cukup nama dan email.</p>
-    </section>
-    <h2 class="section-title">Kelas tersedia</h2>
-    <div id="course-list" class="course-list"></div>
+    <div id="building" class="building"></div>
+    <div class="welcome">
+      <h1>Gedung Virtual Lab</h1>
+      <p>Panah kiri/kanan atau seret layar untuk memutar badan, panah atas untuk maju. Bisa juga klik lantai atau langsung klik pintu kelas.</p>
+    </div>
+    <details class="directory" id="directory">
+      <summary>Daftar ruang kelas</summary>
+      <ul id="course-list"></ul>
+    </details>
+    <div class="pad" aria-label="Kontrol gerak">
+      <button data-k="arrowleft" aria-label="Putar ke kiri">⟲</button>
+      <button data-k="arrowup" aria-label="Maju">▲</button>
+      <button data-k="arrowright" aria-label="Putar ke kanan">⟳</button>
+      <button data-k="arrowdown" aria-label="Mundur" class="down">▼</button>
+    </div>
+    <div id="door-card" class="door-card" hidden>
+      <small id="door-code"></small>
+      <h2 id="door-title"></h2>
+      <p id="door-desc"></p>
+      <button id="door-enter" class="primary">Masuk kelas</button>
+    </div>
   </main>
 
   <main id="lab" hidden>
     <div class="lab-head">
-      <a href="#beranda" class="back">← Semua kelas</a>
+      <a href="#beranda" class="back">← Kembali ke lorong</a>
       <h1 id="lab-title"></h1>
       <button id="voice" class="pill" aria-pressed="false"></button>
     </div>
     <div class="lab-grid">
-      <aside class="modules">
-        <div class="progress"><div class="bar"><i id="progress-bar"></i></div><small id="progress-text"></small></div>
-        <ol id="module-list"></ol>
+      <aside class="side">
+        <section class="modules card">
+          <div class="progress"><div class="bar"><i id="progress-bar"></i></div><small id="progress-text"></small></div>
+          <ol id="module-list"></ol>
+        </section>
+        <section class="classmates card" aria-labelledby="mates-title">
+          <h3 id="mates-title">Teman sekelas <span id="mates-count" class="count">0</span></h3>
+          <p id="mates-status" class="status"></p>
+          <button id="join-mates" class="primary small" hidden>Isi nama untuk kenalan</button>
+          <ul id="mates-list"></ul>
+          <div id="chat" class="chat" hidden>
+            <ol id="chat-log" aria-live="polite"></ol>
+            <form id="chat-form">
+              <input id="chat-input" maxlength="200" placeholder="Tulis salam untuk teman sekelas…" autocomplete="off" />
+              <button class="primary small">Kirim</button>
+            </form>
+          </div>
+        </section>
       </aside>
       <section class="stage-wrap">
         <div id="stage" class="stage"></div>
+        <div class="stage-tools">
+          <div id="board-pager" class="pager" hidden>
+            <button id="page-prev" aria-label="Halaman papan sebelumnya">◀</button>
+            <span id="page-label"></span>
+            <button id="page-next" aria-label="Halaman papan berikutnya">▶</button>
+          </div>
+          <button id="board-zoom-btn" class="pill">🔍 Perbesar papan</button>
+          <button id="view-toggle" class="pill">👀 Lihat seluruh kelas</button>
+        </div>
         <div id="bubble" class="bubble" hidden></div>
-        <small class="hint">Geser untuk melihat sekeliling kelas</small>
       </section>
-      <article id="panel" class="panel">
+      <article id="panel" class="panel card">
         <small id="module-num" class="eyebrow"></small>
         <h2 id="module-title"></h2>
-        <div id="module-body" class="body"></div>
+        <p class="panel-hint">Baca materinya di papan tulis, lalu jawab pertanyaan berikut.</p>
         <div id="quiz" class="quiz"></div>
       </article>
     </div>
   </main>
 
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <dialog id="board-zoom" class="board-zoom" aria-label="Papan tulis diperbesar">
+    <img id="board-zoom-img" alt="Isi papan tulis" />
+    <div class="actions">
+      <span id="board-zoom-page"></span>
+      <button id="board-zoom-close" class="primary">Tutup</button>
+    </div>
+  </dialog>
+
   <dialog id="identity">
-    <h3>Sebelum lanjut, kenalan dulu 👋</h3>
-    <p>Tidak ada absensi. Kami hanya perlu nama dan email Anda untuk membuka materi berikutnya.</p>
+    <h3>Kenalan dulu 👋</h3>
+    <p>Tidak ada absensi. Nama dipakai untuk membuka materi dan dikenali teman sekelas. Email tidak ditampilkan ke pengguna lain.</p>
     <div id="google-box" hidden>
       <div id="google-btn"></div>
       <div class="or"><span>atau</span></div>
     </div>
     <form id="identity-form">
-      <label>Nama <input id="id-name" required autocomplete="name" placeholder="Nama lengkap" /></label>
+      <label>Nama <input id="id-name" required maxlength="40" autocomplete="name" placeholder="Nama lengkap" /></label>
       <label>Email <input id="id-email" type="email" required autocomplete="email" placeholder="nama@email.com" /></label>
+      <label>Perkenalan singkat <small>(opsional, terlihat teman sekelas)</small>
+        <input id="id-intro" maxlength="120" placeholder="Mis. Mahasiswa TI semester 2, suka main catur" /></label>
       <div class="actions">
         <button type="button" id="identity-cancel" class="link">Nanti saja</button>
         <button type="submit" class="primary">Lanjutkan</button>
@@ -69,5 +122,6 @@
   </dialog>
 
   <script type="module" src="js/app.js"></script>
+
 </body>
 </html>

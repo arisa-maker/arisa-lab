@@ -106,4 +106,16 @@ print(luas_persegi(5))   # 25</pre>
       },
     ],
   },
+  // Kelas berikut masih contoh nama (belum ada materi). Hapus "comingSoon"
+  // dan isi "modules" untuk membukanya.
+  ...[
+    ["struktur-data", "Struktur Data", "SD201", "#0f9b8e"],
+    ["basis-data", "Basis Data", "BD202", "#c2410c"],
+    ["pemrograman-web", "Pemrograman Web", "PW301", "#7c3aed"],
+    ["jaringan-komputer", "Jaringan Komputer", "JK302", "#0369a1"],
+    ["kecerdasan-buatan", "Kecerdasan Buatan", "AI401", "#be185d"],
+  ].map(([id, title, code, color]) => ({
+    id, title, code, color, teacher: "Bu Arisa", comingSoon: true,
+    description: "Kelas ini segera dibuka.", modules: [],
+  })),
 ];

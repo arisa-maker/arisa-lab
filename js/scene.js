@@ -1,115 +1,8 @@
-// Ruang kelas 3D sederhana dengan guru dan mahasiswa virtual.
-// Karakter dibuat dari bentuk dasar Three.js agar ringan (tanpa file model).
+// Ruang kelas 3D: guru, mahasiswa virtual, dan pengguna sungguhan yang sedang
+// berada di kelas yang sama (tampil di kursi dengan label nama).
 import * as THREE from "../vendor/three.module.min.js";
-
-const SKIN = [0xf1c9a5, 0xd9a57b, 0xc68b5e, 0x8d5a3b, 0xe8b88f];
-const SHIRT = [0xe85d75, 0x3fb68b, 0xf2a93b, 0x7a5cd6, 0x2ba6c9, 0xe0734a];
-const HAIR = [0x2b1d14, 0x4a3020, 0x111111, 0x6b4a2b];
-
-function mat(color, opts = {}) {
-  return new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...opts });
-}
-
-function makeCharacter({ skin, shirt, hair, pants = 0x2d3550, hijab = false, scale = 1 }) {
-  const root = new THREE.Group();
-  const body = new THREE.Group();
-  root.add(body);
-
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.28, 0.5, 6, 12), mat(shirt));
-  torso.position.y = 1.05;
-  torso.castShadow = true;
-  body.add(torso);
-
-  const legGeo = new THREE.CapsuleGeometry(0.1, 0.5, 4, 8);
-  for (const x of [-0.12, 0.12]) {
-    const leg = new THREE.Mesh(legGeo, mat(pants));
-    leg.position.set(x, 0.4, 0);
-    leg.castShadow = true;
-    body.add(leg);
-  }
-
-  const head = new THREE.Group();
-  head.position.y = 1.62;
-  body.add(head);
-  const face = new THREE.Mesh(new THREE.SphereGeometry(0.24, 24, 16), mat(skin));
-  face.castShadow = true;
-  head.add(face);
-
-  if (hijab) {
-    const h = new THREE.Mesh(
-      new THREE.SphereGeometry(0.27, 24, 16, Math.PI * 0.15, Math.PI * 1.7, 0, Math.PI * 0.75),
-      mat(hair)
-    );
-    h.rotation.y = Math.PI;
-    head.add(h);
-    const drape = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.35, 20, 1, true), mat(hair, { side: THREE.DoubleSide }));
-    drape.position.y = -0.22;
-    head.add(drape);
-  } else {
-    const h = new THREE.Mesh(
-      new THREE.SphereGeometry(0.255, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.5),
-      mat(hair)
-    );
-    h.position.y = 0.02;
-    h.rotation.x = -0.25;
-    head.add(h);
-  }
-
-  const eyeGeo = new THREE.SphereGeometry(0.03, 8, 8);
-  const eyeMat = mat(0x111111);
-  for (const x of [-0.08, 0.08]) {
-    const e = new THREE.Mesh(eyeGeo, eyeMat);
-    e.position.set(x, 0.03, 0.22);
-    head.add(e);
-  }
-  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.02, 0.02), mat(0x8a3b3b));
-  mouth.position.set(0, -0.08, 0.225);
-  head.add(mouth);
-
-  const armGeo = new THREE.CapsuleGeometry(0.075, 0.45, 4, 8);
-  const arms = [];
-  for (const side of [-1, 1]) {
-    const pivot = new THREE.Group();
-    pivot.position.set(side * 0.36, 1.35, 0);
-    const arm = new THREE.Mesh(armGeo, mat(shirt));
-    arm.position.y = -0.27;
-    arm.castShadow = true;
-    pivot.add(arm);
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), mat(skin));
-    hand.position.y = -0.55;
-    pivot.add(hand);
-    pivot.rotation.z = side * 0.12;
-    body.add(pivot);
-    arms.push(pivot);
-  }
-
-  root.scale.setScalar(scale);
-  root.userData = { body, head, mouth, arms, phase: Math.random() * Math.PI * 2 };
-  return root;
-}
-
-function makeBoardTexture() {
-  const c = document.createElement("canvas");
-  c.width = 1024;
-  c.height = 512;
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return { canvas: c, tex };
-}
-
-function wrapText(ctx, text, x, y, maxW, lh) {
-  const words = text.split(" ");
-  let line = "";
-  for (const w of words) {
-    const test = line ? line + " " + w : w;
-    if (ctx.measureText(test).width > maxW && line) {
-      ctx.fillText(line, x, y);
-      line = w;
-      y += lh;
-    } else line = test;
-  }
-  if (line) ctx.fillText(line, x, y);
-}
+import { mat, makeCharacter, makeNameTag, lookFromId, SKIN, SHIRT, HAIR, HIJAB } from "./characters.js";
+import { BOARD_W, BOARD_H, parseBlocks, layoutBoard, drawBoard } from "./board.js";
 
 export function createClassroom(container) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -122,7 +15,6 @@ export function createClassroom(container) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xdfe8f3);
   scene.fog = new THREE.Fog(0xdfe8f3, 14, 26);
-
   const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 100);
 
   scene.add(new THREE.HemisphereLight(0xffffff, 0xb9a88f, 1.4));
@@ -145,38 +37,47 @@ export function createClassroom(container) {
   for (const s of [-1, 1]) {
     const w = new THREE.Mesh(new THREE.PlaneGeometry(14, 6), mat(0xeae3d6));
     w.position.set(s * 7, 3, 3);
-    w.rotation.y = -s * Math.PI / 2;
+    w.rotation.y = (-s * Math.PI) / 2;
     scene.add(w);
     for (const z of [-1, 3]) {
       const win = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.6), mat(0xbfe3ff, { emissive: 0x9fd0ff, emissiveIntensity: 0.6 }));
       win.position.set(s * 6.98, 2.6, z);
-      win.rotation.y = -s * Math.PI / 2;
+      win.rotation.y = (-s * Math.PI) / 2;
       scene.add(win);
     }
   }
 
   // Papan tulis
-  const board = makeBoardTexture();
-  const frame = new THREE.Mesh(new THREE.BoxGeometry(5.4, 2.6, 0.1), mat(0x5a4632));
-  frame.position.set(0, 2.5, -3.95);
+  const BW = 7.6, BH = (BW * BOARD_H) / BOARD_W, BY = 2.65, BZ = -3.89;
+  const boardCanvas = document.createElement("canvas");
+  boardCanvas.width = BOARD_W;
+  boardCanvas.height = BOARD_H;
+  const boardTex = new THREE.CanvasTexture(boardCanvas);
+  boardTex.colorSpace = THREE.SRGBColorSpace;
+  boardTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(BW + 0.3, BH + 0.3, 0.1), mat(0x5a4632));
+  frame.position.set(0, BY, BZ - 0.06);
   scene.add(frame);
-  const boardMesh = new THREE.Mesh(new THREE.PlaneGeometry(5.1, 2.35), new THREE.MeshBasicMaterial({ map: board.tex }));
-  boardMesh.position.set(0, 2.5, -3.89);
+  const tray = new THREE.Mesh(new THREE.BoxGeometry(BW, 0.08, 0.2), mat(0x5a4632));
+  tray.position.set(0, BY - BH / 2 - 0.15, BZ + 0.08);
+  scene.add(tray);
+  const boardMesh = new THREE.Mesh(new THREE.PlaneGeometry(BW, BH), new THREE.MeshBasicMaterial({ map: boardTex }));
+  boardMesh.position.set(0, BY, BZ);
   scene.add(boardMesh);
+  let boardInfo = null;
 
-  // Meja guru
-  const tDesk = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.8, 0.8), mat(0x8b5e3c));
-  tDesk.position.set(2.2, 0.4, -2.6);
+  const tDesk = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.8, 0.8), mat(0x8b5e3c));
+  tDesk.position.set(4.9, 0.4, -2.4);
   tDesk.castShadow = tDesk.receiveShadow = true;
   scene.add(tDesk);
 
   // Guru
   const teacher = makeCharacter({ skin: SKIN[0], shirt: 0x2f6fde, hair: 0x3a3f58, pants: 0x222831, hijab: true, scale: 1.08 });
-  teacher.position.set(-0.6, 0, -2.9);
+  teacher.position.set(-4.6, 0, -3.0);
   scene.add(teacher);
 
-  // Meja & mahasiswa
-  const students = [];
+  // Meja, kursi, dan mahasiswa virtual (NPC)
+  const seats = [];
   const deskGeo = new THREE.BoxGeometry(1.1, 0.08, 0.6);
   const legGeo = new THREE.BoxGeometry(0.06, 0.7, 0.06);
   let k = 0;
@@ -195,22 +96,33 @@ export function createClassroom(container) {
       desk.position.set(x, 0, z);
       scene.add(desk);
 
-      const st = makeCharacter({
+      const hijab = k % 3 === 1;
+      const npc = makeCharacter({
         skin: SKIN[k % SKIN.length],
         shirt: SHIRT[k % SHIRT.length],
-        hair: k % 3 === 1 ? [0xd8c8e8, 0xf6d3d3, 0xcde7d8][k % 3] : HAIR[k % HAIR.length],
-        hijab: k % 3 === 1,
+        hair: hijab ? HIJAB[k % HIJAB.length] : HAIR[k % HAIR.length],
+        hijab,
         scale: 0.82,
       });
-      st.position.set(x, -0.12, z + 0.55);
-      st.rotation.y = Math.PI; // menghadap papan
-      scene.add(st);
-      students.push(st);
+      npc.position.set(x, -0.12, z + 0.55);
+      npc.rotation.y = Math.PI;
+      scene.add(npc);
+      seats.push({ pos: new THREE.Vector3(x, -0.12, z + 0.55), npc, person: null });
       k++;
     }
   }
+  // Urutan kursi untuk pengguna sungguhan: baris belakang dulu (dekat kamera).
+  const SEAT_ORDER = [5, 6, 4, 7, 1, 2, 0, 3];
+  const people = new Map(); // id -> {char, tag, seat, name, waveUntil, sayTimer}
 
-  // Interaksi kamera: geser untuk melihat sekeliling
+  function tagFor(p, text) {
+    if (p.tag) { p.char.remove(p.tag); p.tag.material.map.dispose(); p.tag.material.dispose(); }
+    p.tag = makeNameTag(text, p.self ? { bg: "rgba(47,111,222,.92)" } : { accent: "#5fe0a0" });
+    p.tag.position.y = 2.25;
+    p.char.add(p.tag);
+  }
+
+  // Interaksi kamera
   let yaw = 0, pitch = 0, tYaw = 0, tPitch = 0, drag = null;
   const el = renderer.domElement;
   el.addEventListener("pointerdown", (e) => (drag = { x: e.clientX, y: e.clientY, yaw: tYaw, pitch: tPitch }));
@@ -221,33 +133,47 @@ export function createClassroom(container) {
     tPitch = THREE.MathUtils.clamp(drag.pitch + (e.clientY - drag.y) * 0.003, -0.25, 0.35);
   });
 
-  // State animasi
-  let talkingUntil = 0;
-  let handUp = -1;
-  let cheerUntil = 0;
+  let talkingUntil = 0, handUp = -1, cheerUntil = 0, running = true;
+  let view = "board"; // "board" = fokus papan tulis, "class" = seluruh kelas
 
   function resize() {
     const w = container.clientWidth, h = container.clientHeight;
+    if (!w || !h) return;
     renderer.setSize(w, h);
     camera.aspect = w / h;
-    camera.fov = w / h < 1 ? 68 : 50;
+    camera.fov = w / h < 1 ? 60 : 50;
     camera.updateProjectionMatrix();
   }
   new ResizeObserver(resize).observe(container);
   resize();
 
+  const camTarget = new THREE.Vector3(), lookTarget = new THREE.Vector3(), curLook = new THREE.Vector3(0, BY, BZ);
+  camera.position.set(0, BY, 4);
   const clock = new THREE.Clock();
   function tick() {
+    requestAnimationFrame(tick);
+    if (!running) return;
     const t = clock.getElapsedTime();
     const now = performance.now();
 
     yaw += (tYaw - yaw) * 0.08;
     pitch += (tPitch - pitch) * 0.08;
-    const r = 8.2;
-    camera.position.set(Math.sin(yaw) * r, 3.4 + pitch * 4, 4.8 + Math.cos(yaw) * (r - 4.8) );
-    camera.lookAt(0, 1.6, -2.4);
+    if (view === "board") {
+      // Jarak kamera agar seluruh papan terlihat
+      const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+      const dist = Math.max(((BH + 0.5) / 2) / tanV, ((BW + 0.5) / 2) / (tanV * camera.aspect));
+      const z = Math.min(BZ + dist, 6.4);
+      camTarget.set(yaw * 6, BY + pitch * 1.5, z);
+      lookTarget.set(yaw * 6, BY + pitch * 1.5, BZ);
+    } else {
+      const r = 8.2;
+      camTarget.set(Math.sin(yaw) * r, 3.4 + pitch * 4, 4.8 + Math.cos(yaw) * (r - 4.8));
+      lookTarget.set(0, 1.6, -2.4);
+    }
+    camera.position.lerp(camTarget, 0.1);
+    curLook.lerp(lookTarget, 0.1);
+    camera.lookAt(curLook);
 
-    // Guru
     const tu = teacher.userData;
     const talking = now < talkingUntil;
     tu.body.position.y = Math.sin(t * 2) * 0.015;
@@ -257,50 +183,99 @@ export function createClassroom(container) {
     tu.arms[1].rotation.x = talking ? -0.6 + Math.sin(t * 3) * 0.5 : -0.1;
     tu.arms[1].rotation.z = talking ? 0.4 : 0.12;
     tu.arms[0].rotation.x = talking ? Math.sin(t * 2.3) * 0.25 : 0;
-    // Guru menunjuk papan sesekali
-    teacher.rotation.y = talking ? Math.sin(t * 0.5) * 0.5 : 0.2;
+    // Guru berdiri di samping papan: sesekali menoleh ke papan saat menjelaskan
+    teacher.rotation.y = talking ? 0.9 + Math.sin(t * 0.5) * 0.5 : 0.45;
 
-    // Mahasiswa
     const cheering = now < cheerUntil;
-    students.forEach((s, i) => {
+    seats.forEach((seat, i) => {
+      const s = seat.person ? seat.person.char : seat.npc;
       const u = s.userData;
+      const waving = seat.person && now < seat.person.waveUntil;
       u.body.position.y = cheering ? Math.abs(Math.sin(t * 8 + i)) * 0.25 : Math.sin(t * 1.5 + u.phase) * 0.01;
       u.head.rotation.y = Math.sin(t * 0.6 + u.phase) * 0.25;
       u.head.rotation.x = Math.sin(t * 0.9 + u.phase) * 0.08;
-      const raise = i === handUp || cheering;
-      const target = raise ? Math.PI * 0.95 : 0;
+      const raise = (i === handUp && !seat.person) || cheering || waving;
       u.arms[1].rotation.z += ((raise ? -2.9 : 0.12) - u.arms[1].rotation.z) * 0.15;
-      u.arms[1].rotation.x += ((raise && i === handUp ? Math.sin(t * 6) * 0.15 : 0) - u.arms[1].rotation.x) * 0.15;
-      if (cheering) u.arms[0].rotation.z += (2.9 - u.arms[0].rotation.z) * 0.15;
-      else u.arms[0].rotation.z += (-0.12 - u.arms[0].rotation.z) * 0.15;
-      void target;
+      const wiggle = waving ? Math.sin(t * 10) * 0.35 : i === handUp ? Math.sin(t * 6) * 0.15 : 0;
+      u.arms[1].rotation.x += (wiggle - u.arms[1].rotation.x) * 0.3;
+      u.arms[0].rotation.z += ((cheering ? 2.9 : -0.12) - u.arms[0].rotation.z) * 0.15;
     });
 
     renderer.render(scene, camera);
-    requestAnimationFrame(tick);
   }
   tick();
 
   return {
-    setBoard(title, subtitle, color = "#2f6fde") {
-      const ctx = board.canvas.getContext("2d");
-      ctx.fillStyle = "#1f3b2d";
-      ctx.fillRect(0, 0, 1024, 512);
-      ctx.fillStyle = "rgba(255,255,255,0.06)";
-      for (let i = 0; i < 40; i++) ctx.fillRect(Math.random() * 1024, Math.random() * 512, 80, 2);
-      ctx.fillStyle = color;
-      ctx.fillRect(60, 60, 120, 10);
-      ctx.fillStyle = "#f5f5ee";
-      ctx.font = "bold 64px system-ui, sans-serif";
-      wrapText(ctx, title, 60, 150, 900, 74);
-      ctx.fillStyle = "#cfe3d4";
-      ctx.font = "34px system-ui, sans-serif";
-      wrapText(ctx, subtitle, 60, 360, 900, 44);
-      board.tex.needsUpdate = true;
+    pause() { running = false; },
+    resume() { running = true; resize(); },
+    // Tulis materi di papan. Mengembalikan jumlah halaman papan.
+    setBoardContent({ title, label, color, html }) {
+      const blocks = parseBlocks(html);
+      boardInfo = { title, label, color, layout: layoutBoard(blocks), page: 0 };
+      drawBoard(boardCanvas, boardInfo);
+      boardTex.needsUpdate = true;
+      return boardInfo.layout.pages.length;
     },
+    setBoardPage(i) {
+      if (!boardInfo) return;
+      boardInfo.page = i;
+      drawBoard(boardCanvas, boardInfo);
+      boardTex.needsUpdate = true;
+    },
+    getBoardImage() { return boardCanvas.toDataURL("image/png"); },
+    setView(v) { view = v; tYaw = tPitch = 0; },
+    getView() { return view; },
     talk(ms) { talkingUntil = performance.now() + ms; },
     stopTalk() { talkingUntil = 0; },
-    raiseHand(on) { handUp = on ? Math.floor(Math.random() * students.length) : -1; },
+    raiseHand(on) {
+      const free = seats.map((s, i) => (s.person ? -1 : i)).filter((i) => i >= 0);
+      handUp = on && free.length ? free[Math.floor(Math.random() * free.length)] : -1;
+    },
     cheer() { handUp = -1; cheerUntil = performance.now() + 2200; },
+
+    // list: [{id, name, self}] — orang sungguhan di kelas ini (diri sendiri di urutan pertama)
+    setPeople(list) {
+      const ids = new Set(list.slice(0, SEAT_ORDER.length).map((p) => p.id));
+      for (const [id, p] of people) {
+        if (!ids.has(id)) {
+          scene.remove(p.char);
+          p.seat.person = null;
+          p.seat.npc.visible = true;
+          people.delete(id);
+        }
+      }
+      for (const info of list.slice(0, SEAT_ORDER.length)) {
+        let p = people.get(info.id);
+        if (!p) {
+          const seat = SEAT_ORDER.map((i) => seats[i]).find((s) => !s.person);
+          if (!seat) break;
+          const char = makeCharacter({ ...lookFromId(info.look || info.id), scale: 0.82 });
+          char.position.copy(seat.pos);
+          char.rotation.y = Math.PI;
+          scene.add(char);
+          seat.npc.visible = false;
+          p = { char, seat, name: "", self: !!info.self, waveUntil: 0, sayTimer: 0 };
+          seat.person = p;
+          people.set(info.id, p);
+        }
+        if (p.name !== info.name) {
+          p.name = info.name;
+          tagFor(p, info.self ? `${info.name} (kamu)` : info.name);
+        }
+      }
+      if (handUp >= 0 && seats[handUp].person) handUp = -1;
+    },
+    wave(id) {
+      const p = people.get(id);
+      if (p) p.waveUntil = performance.now() + 2500;
+    },
+    say(id, text) {
+      const p = people.get(id);
+      if (!p) return;
+      const short = text.length > 40 ? text.slice(0, 38) + "…" : text;
+      tagFor(p, `${p.name}: ${short}`);
+      clearTimeout(p.sayTimer);
+      p.sayTimer = setTimeout(() => tagFor(p, p.self ? `${p.name} (kamu)` : p.name), 5000);
+    },
   };
 }
