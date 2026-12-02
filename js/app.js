@@ -5,6 +5,8 @@ import { createDataCenter, RACK_TYPES } from "./datacenter.js";
 import { createBuilding } from "./building.js";
 import { joinClass } from "./presence.js";
 import { speakIndonesian, indonesianVoice, installHint } from "./voice.js";
+import { createCloud } from "./cloudsim.js";
+import { createConsole } from "./console.js";
 
 const $ = (s) => document.querySelector(s);
 const store = {
@@ -309,7 +311,7 @@ function getRoom(kind) {
     const layer = document.createElement("div");
     layer.className = "stage-layer";
     $("#stage").appendChild(layer);
-    const api = kind === "datacenter" ? createDataCenter(layer, { onRackClick: (r) => labApi?.rackClicked(r) }) : createClassroom(layer);
+    const api = kind === "datacenter" ? createDataCenter(layer, { onRackClick: (r) => labApi?.rackClicked(r), onLaptopClick: () => labApi?.laptopClicked() }) : createClassroom(layer);
     rooms[kind] = { layer, api };
   }
   return rooms[kind].api;
@@ -332,14 +334,40 @@ function syncViewButtons() {
   $("#view-toggle").textContent =
     v === "board" ? (dc ? "👀 Lihat seluruh ruangan" : "👀 Lihat seluruh kelas") : dc ? "📺 Fokus ke layar" : "📋 Fokus ke papan tulis";
   const rb = $("#rack-btn");
+  if (labMode === "practice") {
+    rb.hidden = !dc;
+    rb.textContent = "💻 Lihat meja laptop";
+    rb.classList.toggle("on", v === "laptop");
+    return;
+  }
+  rb.textContent = "🗄️ Lihat rak yang dibahas";
   rb.hidden = !dc || !room.hasFocusRacks();
   rb.classList.toggle("on", v === "rack");
 }
 
 let labApi = null;
+let labMode = "materi";
+let practiceCtx = null; // diisi saat sesi praktikum aktif
+const clouds = {};
+function getCloud(course) {
+  if (clouds[course.id]) return clouds[course.id];
+  const cloud = createCloud(`vl-cloud-${course.id}`);
+  const con = createConsole($("#console"), cloud, {
+    getSteps: () => practiceCtx?.stepsInfo(),
+    onClose: () => { $("#console").close(); room?.setView("laptop"); syncViewButtons(); },
+  });
+  cloud.subscribe((state, ev) => {
+    if (!practiceCtx || practiceCtx.course !== course) return;
+    room.setPractice?.(state);
+    if (ev?.flow) room.flowOnce?.(ev.flow);
+    practiceCtx.update();
+  });
+  clouds[course.id] = { cloud, con };
+  return clouds[course.id];
+}
 let introTimer = 0;
 let currentCourse = null;
-async function renderLab(courseId) {
+async function renderLab(courseId, mode = "materi") {
   const course = COURSES.find((c) => c.id === courseId);
   if (!course || course.comingSoon) { location.hash = "beranda"; return; }
   currentCourse = course;
@@ -361,6 +389,19 @@ async function renderLab(courseId) {
     introTimer = setTimeout(() => { if (room.getView() === "class") { room.setView("board"); syncViewButtons(); } }, 4500);
   }
   enterPresence(course);
+  const hasPractice = !!course.practicums?.length && room.kind === "datacenter";
+  if (!hasPractice) mode = "materi";
+  labMode = mode;
+  practiceCtx = null;
+  $("#session-tabs").hidden = !hasPractice;
+  $("#tab-materi").href = `#kelas-${course.id}`;
+  $("#tab-praktikum").href = `#praktikum-${course.id}`;
+  $("#tab-materi").classList.toggle("on", mode === "materi");
+  $("#tab-praktikum").classList.toggle("on", mode === "practice");
+  $("#quiz").hidden = mode !== "materi";
+  $("#practice-box").hidden = mode !== "practice";
+  $("#panel-hint").hidden = mode !== "materi";
+  if (mode === "materi") room.setPractice?.(null);
 
   const key = `vl-progress-${course.id}`;
   let done = store.get(key, 0);
@@ -408,8 +449,11 @@ async function renderLab(courseId) {
     if (!room.setRacks) return;
     const m = course.modules[current];
     const locks = {};
+    const seen = new Set();
     course.modules.forEach((mod, i) => {
-      if (mod.rack && RACK_TYPES[mod.rack] && i > done) locks[mod.rack] = `Materi ${i + 1}`;
+      if (!mod.rack || !RACK_TYPES[mod.rack] || seen.has(mod.rack)) return;
+      seen.add(mod.rack); // rak dibuka oleh materi pertama yang membahasnya
+      if (i > done) locks[mod.rack] = `🔒 Materi ${i + 1}`;
     });
     room.setRacks({ focus: m.rack || null, locks });
     if (!room.hasFocusRacks() && room.getView() === "rack") room.setView("board");
@@ -417,6 +461,11 @@ async function renderLab(courseId) {
   }
 
   labApi = {
+    laptopClicked() {
+      if (labMode === "practice") return practiceCtx?.openLaptop();
+      speak("Laptop ini dipakai di sesi praktikum. Buka tab Praktikum di bagian atas.", room);
+      toast("💻 Laptop dipakai di sesi Praktikum. Klik tab 🧪 Praktikum di atas.");
+    },
     rackClicked(r) {
       const info = course.racks?.[r.type];
       if (!info) return;
@@ -429,7 +478,10 @@ async function renderLab(courseId) {
       parts.innerHTML = "";
       const goto = $("#rack-goto");
       goto.hidden = true;
-      if (r.locked) {
+      if (labMode === "practice" && r.locked) {
+        $("#rack-id").textContent = `${r.id} · ⏻ mati`;
+        $("#rack-text").textContent = `${info.text} Rak ini sedang mati. Nyalakan lewat laptop, menu Data Center.`;
+      } else if (r.locked) {
         $("#rack-text").textContent = `Rak ini dibahas di Materi ${idx + 1}. Selesaikan materi sebelumnya untuk membukanya.`;
       } else {
         $("#rack-text").textContent = info.text;
@@ -438,13 +490,14 @@ async function renderLab(courseId) {
           li.textContent = t;
           parts.appendChild(li);
         }
-        if (idx >= 0 && idx !== current) {
+        if (labMode === "materi" && idx >= 0 && idx !== current) {
           goto.hidden = false;
           goto.textContent = `Buka Materi ${idx + 1}`;
           goto.onclick = () => { current = idx; card.hidden = true; show(); };
         }
       }
       card.hidden = false;
+      if (labMode === "practice") { card.hidden = false; return; }
       speak(r.locked ? `Rak ${r.id} masih terkunci. Kita bahas di materi ${idx + 1}.` : `Ini ${info.name}. ${info.text}`, room);
     },
   };
@@ -503,6 +556,130 @@ async function renderLab(courseId) {
     const u = await askIdentity();
     if (!u) { location.hash = "beranda"; return; }
   }
+  if (mode === "practice") startPractice(course, done);
+  else show();
+}
+
+// ---------- Sesi praktikum ----------
+function startPractice(course, materiDone) {
+  const P = course.practicums;
+  const { cloud, con } = getCloud(course);
+  const pkey = `vl-prak-${course.id}`;
+  let pdone = store.get(pkey, 0);
+  let pcur = Math.min(pdone, P.length - 1);
+  const isOpen = (i) => i <= pdone && materiDone >= P[i].after;
+  const stepsOf = (i) => P[i].steps.map((st) => ({ ...st, done: !!st.check(cloud.state) }));
+  let lastDone = -1;
+
+  function renderList() {
+    const ol = $("#module-list");
+    ol.innerHTML = "";
+    P.forEach((p, i) => {
+      const state = i < pdone ? "done" : isOpen(i) ? "open" : "locked";
+      const li = document.createElement("li");
+      li.className = `${state}${i === pcur ? " active" : ""}`;
+      const why = state === "locked" ? (materiDone < p.after ? `Setelah Materi ${p.after}` : "Selesaikan praktikum sebelumnya") : "";
+      li.innerHTML = `<button><span class="num">${state === "done" ? "✓" : state === "locked" ? "🔒" : i + 1}</span><span><span class="t"></span>${why ? `<small class="why">${why}</small>` : ""}</span></button>`;
+      li.querySelector(".t").textContent = p.title;
+      li.querySelector("button").addEventListener("click", () => { pcur = i; show(); });
+      ol.appendChild(li);
+    });
+    $("#progress-text").textContent = `${pdone}/${P.length} praktikum selesai`;
+    $("#progress-bar").style.width = `${(pdone / P.length) * 100}%`;
+  }
+
+  function renderPanel() {
+    const p = P[pcur];
+    const box = $("#practice-box");
+    $("#module-num").textContent = `Praktikum ${pcur + 1} dari ${P.length}`;
+    $("#module-title").textContent = p.title;
+    if (!isOpen(pcur)) {
+      const needMateri = materiDone < p.after;
+      box.innerHTML = `<p class="locked-note">🔒 ${needMateri ? `Praktikum ini terbuka setelah kamu menyelesaikan <b>Materi ${p.after}</b>.` : "Selesaikan praktikum sebelumnya dulu."}</p>
+        ${needMateri ? `<a class="primary" href="#kelas-${course.id}">📘 Ke sesi Materi</a>` : ""}`;
+      return;
+    }
+    const steps = stepsOf(pcur);
+    const complete = steps.every((s) => s.done);
+    box.innerHTML = `<p class="intro"></p>
+      <ol class="steps">${steps.map((s, i) => `<li class="${s.done ? "done" : ""}"><span class="tick">${s.done ? "✓" : i + 1}</span><span>${s.text}</span></li>`).join("")}</ol>
+      <button id="open-laptop" class="primary">💻 Buka laptop</button>
+      <p class="feedback"></p>
+      <details class="reset"><summary>Ulangi praktikum dari awal</summary>
+        <p>Semua rak dimatikan dan semua yang sudah kamu buat di konsol dihapus.</p>
+        <button id="reset-lab" class="pill small">Ya, reset lab</button></details>`;
+    box.querySelector(".intro").innerHTML = p.intro;
+    box.querySelector("#open-laptop").onclick = openLaptop;
+    box.querySelector("#reset-lab").onclick = () => {
+      cloud.reset();
+      pdone = 0;
+      store.set(pkey, 0);
+      pcur = 0;
+      show();
+      toast("Lab direset ke kondisi awal.");
+    };
+    const fb = box.querySelector(".feedback");
+    if (complete) {
+      if (pcur + 1 < P.length) {
+        fb.innerHTML = `🎉 Praktikum selesai! <button class="next">Lanjut ke praktikum ${pcur + 2} →</button>`;
+        fb.querySelector(".next").onclick = () => { $("#console").close(); pcur++; show(); };
+      } else fb.textContent = "🎓 Semua praktikum selesai. Luar biasa!";
+    }
+  }
+
+  function check() {
+    if (!isOpen(pcur)) return;
+    const steps = stepsOf(pcur);
+    const n = steps.filter((s) => s.done).length;
+    if (lastDone >= 0 && n > lastDone && n < steps.length) speak(`Bagus, langkah ${n} selesai.`, room);
+    lastDone = n;
+    if (n === steps.length && pcur === pdone) {
+      pdone = pcur + 1;
+      store.set(pkey, pdone);
+      room.cheer();
+      const u = getUser();
+      speak(pcur + 1 < P.length ? `Hebat${u ? ", " + u.name : ""}! Praktikum ${pcur + 1} selesai.` : `Luar biasa${u ? ", " + u.name : ""}! Semua praktikum cloud sudah kamu selesaikan.`, room);
+      toast(`🎉 Praktikum ${pcur + 1} selesai!`);
+      renderList();
+    }
+  }
+
+  function openLaptop() {
+    if (!isOpen(pcur)) return;
+    con.open();
+  }
+
+  function show() {
+    const p = P[pcur];
+    lastDone = isOpen(pcur) ? stepsOf(pcur).filter((s) => s.done).length : -1;
+    renderList();
+    renderPanel();
+    const pages = room.setBoardContent({
+      title: `Praktikum ${pcur + 1}. ${p.title}`,
+      label: `${course.code} · ${course.title} · Sesi praktikum`,
+      color: course.color,
+      html: `<p>${p.intro}</p><ol>${p.steps.map((s) => `<li>${s.text}</li>`).join("")}</ol>`,
+    });
+    setupPager(pages);
+    room.setPractice(cloud.state);
+    room.setView("laptop");
+    syncViewButtons();
+    $("#rack-card").hidden = true;
+    check();
+    speak(isOpen(pcur) ? p.say : `Praktikum ini masih terkunci. ${materiDone < p.after ? `Selesaikan materi ${p.after} dulu.` : ""}`, room);
+    $("#panel").scrollTop = 0;
+  }
+
+  practiceCtx = {
+    course,
+    openLaptop,
+    update() { renderPanel(); check(); },
+    stepsInfo() {
+      if (!isOpen(pcur)) return null;
+      const steps = stepsOf(pcur);
+      return { label: `Praktikum ${pcur + 1} dari ${P.length}`, title: P[pcur].title, steps, complete: steps.every((s) => s.done) };
+    },
+  };
   show();
 }
 
@@ -534,7 +711,8 @@ $("#view-toggle").addEventListener("click", () => {
 });
 $("#rack-btn").addEventListener("click", () => {
   clearTimeout(introTimer);
-  room.setView(room.getView() === "rack" ? "board" : "rack");
+  const target = labMode === "practice" ? "laptop" : "rack";
+  room.setView(room.getView() === target ? "board" : target);
   syncViewButtons();
 });
 $("#rack-close").addEventListener("click", () => ($("#rack-card").hidden = true));
@@ -542,8 +720,9 @@ $("#rack-close").addEventListener("click", () => ($("#rack-card").hidden = true)
 // ---------- Router ----------
 function route() {
   window.speechSynthesis?.cancel();
-  const m = location.hash.match(/^#kelas-([\w-]+)/);
-  if (m) renderLab(m[1]);
+  if ($("#console").open) $("#console").close();
+  const m = location.hash.match(/^#(kelas|praktikum)-([\w-]+)/);
+  if (m) renderLab(m[2], m[1] === "praktikum" ? "practice" : "materi");
   else { leavePresence(); currentCourse = null; renderHome(); }
 }
 window.addEventListener("hashchange", route);

@@ -48,6 +48,10 @@
     <div class="lab-head">
       <a href="#beranda" class="back">← Kembali ke lorong</a>
       <h1 id="lab-title"></h1>
+      <nav id="session-tabs" class="session-tabs" hidden>
+        <a id="tab-materi" href="#">📘 Materi</a>
+        <a id="tab-praktikum" href="#">🧪 Praktikum</a>
+      </nav>
       <button id="voice" class="pill" aria-pressed="false"></button>
     </div>
     <div class="lab-grid">
@@ -99,6 +103,7 @@
         <h2 id="module-title"></h2>
         <p id="panel-hint" class="panel-hint">Baca materinya di papan tulis, lalu jawab pertanyaan berikut.</p>
         <div id="quiz" class="quiz"></div>
+        <div id="practice-box" class="practice-box" hidden></div>
       </article>
     </div>
   </main>
@@ -112,6 +117,8 @@
       <button id="board-zoom-close" class="primary">Tutup</button>
     </div>
   </dialog>
+
+  <dialog id="console" class="console-dlg" aria-label="Laptop: konsol cloud simulasi"></dialog>
 
   <dialog id="identity">
     <h3>Kenalan dulu 👋</h3>

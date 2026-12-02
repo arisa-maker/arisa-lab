@@ -153,7 +153,7 @@ function drawLabel(canvas, { id, sub, css, locked, lockText }) {
   ctx.fillText(id, 34, 56);
   ctx.font = "30px system-ui, sans-serif";
   ctx.fillStyle = locked ? "#8b93a5" : "#cbd5e1";
-  ctx.fillText(locked ? `🔒 ${lockText}` : sub, 34, 100);
+  ctx.fillText(locked ? lockText : sub, 34, 100);
 }
 
 function canvasTexture(w, h, draw) {
@@ -173,7 +173,7 @@ const angleLerp = (a, b, k) => {
   return a + d * k;
 };
 
-export function createDataCenter(container, { onRackClick } = {}) {
+export function createDataCenter(container, { onRackClick, onLaptopClick } = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
@@ -365,7 +365,7 @@ export function createDataCenter(container, { onRackClick } = {}) {
     label.position.set(0, RACK_H + 0.2, RACK_D / 2 - 0.05);
     group.add(label);
 
-    const rack = { id, type, sub: sub || t.short, s, x, z, group, body, overlay, glow, edges, label, lc, ltex, locked: false, lockText: "", glowUntil: 0 };
+    const rack = { id, type, sub: sub || t.short, baseSub: sub || t.short, s, x, z, group, body, overlay, glow, edges, label, lc, ltex, ledGroup: leds, locked: false, lockText: "", glowUntil: 0, busy: false };
     rack.top = new THREE.Vector3(x, RACK_H + 0.05, z);
     rack.tray = new THREE.Vector3(x, TRAY_Y, z);
     body.userData.rack = rack;
@@ -384,36 +384,118 @@ export function createDataCenter(container, { onRackClick } = {}) {
   for (const row of LAYOUT)
     row.ids.forEach(([id, type, sub], i) => addRack({ id, type, sub, s: row.s, z: -4 + i * (RACK_W + 0.02) }));
 
-  // Pendingin presisi (CRAC) di dinding samping
-  const cracTex = canvasTexture(256, 512, (ctx, w, h) => {
-    ctx.fillStyle = "#e5e9ef";
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = "#b5bdc9";
-    for (let y = 120; y < h - 30; y += 14) ctx.fillRect(24, y, w - 48, 7);
-    ctx.fillStyle = "#0e7490";
-    ctx.fillRect(24, 30, w - 48, 64);
-    ctx.fillStyle = "#fff";
-    ctx.font = "bold 34px system-ui, sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("CRAC  18°C", w / 2, 74);
-  });
+  // ---------- Sistem pendingin ----------
+  // CRAC (Computer Room Air Conditioner) meniup udara dingin ke bawah lantai
+  // panggung. Udara dingin keluar dari ubin berlubang di lorong dingin, masuk
+  // ke muka rak, keluar panas di belakang rak (lorong panas), naik ke plafon,
+  // lalu kembali dihisap CRAC.
+  function cracFace(on) {
+    return canvasTexture(256, 512, (ctx, w, h) => {
+      ctx.fillStyle = "#e5e9ef";
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = "#b5bdc9";
+      for (let y = 170; y < h - 30; y += 14) ctx.fillRect(24, y, w - 48, 7);
+      ctx.fillStyle = on ? "#0b3b4a" : "#2b2f36";
+      ctx.fillRect(24, 26, w - 48, 128);
+      ctx.textAlign = "center";
+      ctx.fillStyle = on ? "#67e8f9" : "#8b93a5";
+      ctx.font = "bold 25px system-ui, sans-serif";
+      ctx.fillText(on ? "❄ CRAC AKTIF" : "CRAC MATI", w / 2, 62);
+      ctx.font = "24px system-ui, sans-serif";
+      ctx.fillStyle = on ? "#a5f3fc" : "#8b93a5";
+      ctx.fillText(on ? "Suplai  18°C" : "Suplai  --", w / 2, 100);
+      ctx.fillStyle = on ? "#fdba74" : "#8b93a5";
+      ctx.fillText(on ? "Balik    32°C" : "Balik    --", w / 2, 134);
+    });
+  }
+  const cracTex = { on: cracFace(true), off: cracFace(false) };
+  const cracs = [];
+  const pipeCold = mat(0x38bdf8, { metalness: 0.3 }), pipeHot = mat(0xf97316, { metalness: 0.3 });
   for (const s of [-1, 1]) {
     const g = new THREE.Group();
-    g.position.set(s * (HALF - 0.5), 0, 3.6);
-    g.rotation.y = (-s * Math.PI) / 2;
+    // Di ujung lorong panas, menghadap deretan rak
+    g.position.set(s * 3.85, 0, 2.1);
+    g.rotation.y = Math.PI;
     scene.add(g);
-    const body = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.0, 0.9), mat(0xd7dce4));
-    body.position.y = 1.0;
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.3, 2.2, 0.9), mat(0xd7dce4));
+    body.position.y = 1.1;
     body.castShadow = true;
     g.add(body);
-    const face = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.9), new THREE.MeshStandardMaterial({ map: cracTex, roughness: 0.7 }));
-    face.position.set(0, 1.0, 0.452);
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 2.1), new THREE.MeshStandardMaterial({ map: cracTex.on, roughness: 0.7 }));
+    face.position.set(0, 1.1, 0.452);
     g.add(face);
-    const rack = { id: s < 0 ? "CRAC-1" : "CRAC-2", type: "support", sub: "Pendingin", s, x: g.position.x, z: 3.6, group: g, locked: false, glowUntil: 0 };
-    body.userData.rack = rack;
-    face.userData.rack = rack;
+    // Kipas hisap di atas unit (berputar saat menyala)
+    const fans = [];
+    for (const fx of [-0.3, 0.3]) {
+      const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.06, 24), mat(0x6b7280));
+      ring.position.set(fx, 2.23, 0);
+      g.add(ring);
+      const fan = new THREE.Group();
+      fan.position.set(fx, 2.27, 0);
+      for (let b = 0; b < 4; b++) {
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.01, 0.08), mat(0x1f2937));
+        blade.rotation.y = (b * Math.PI) / 4;
+        fan.add(blade);
+      }
+      g.add(fan);
+      fans.push(fan);
+    }
+    // Pipa air dingin & panas ke chiller (lewat plafon)
+    for (const [dx, m] of [[-0.45, pipeCold], [-0.25, pipeHot]]) {
+      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.2, 10), m);
+      pipe.position.set(dx, 3.3, -0.3);
+      g.add(pipe);
+    }
+    const crac = { id: s < 0 ? "CRAC-1" : "CRAC-2", type: "support", sub: "Pendingin", s, x: g.position.x, z: 2.1, group: g, face, fans, on: true, locked: false, glowUntil: 0 };
+    body.userData.rack = crac;
+    face.userData.rack = crac;
     clickables.push(body, face);
+    cracs.push(crac);
   }
+
+  // Lorong panas di belakang rak: lantai bernuansa jingga dan papan petunjuk
+  const hotRowLen = 6 * (RACK_W + 0.02);
+  for (const s of [-1, 1]) {
+    const hot = new THREE.Mesh(new THREE.PlaneGeometry(1.25, hotRowLen + 0.4), new THREE.MeshStandardMaterial({ color: 0xf2c7a5, roughness: 0.8, transparent: true, opacity: 0.55 }));
+    hot.rotation.x = -Math.PI / 2;
+    hot.position.set(s * 3.92, 0.004, -4 + hotRowLen / 2 - 0.36);
+    scene.add(hot);
+    const sign = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.5, 0.3),
+      new THREE.MeshBasicMaterial({
+        map: canvasTexture(640, 128, (ctx, w, h) => {
+          ctx.fillStyle = "#c2410c";
+          ctx.fillRect(0, 0, w, h);
+          ctx.fillStyle = "#fff";
+          ctx.textAlign = "center";
+          ctx.font = "bold 48px system-ui, sans-serif";
+          ctx.fillText("🔥 LORONG PANAS", w / 2, 82);
+        }),
+      })
+    );
+    sign.position.set(s * (HALF - 0.01), 3.0, -2.2);
+    sign.rotation.y = (-s * Math.PI) / 2;
+    scene.add(sign);
+  }
+
+  // Partikel aliran udara
+  const AIR = 260;
+  function airPoints(color, size) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(AIR * 3), 3));
+    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color, size, transparent: true, opacity: 0.75, depthWrite: false, sizeAttenuation: true }));
+    pts.frustumCulled = false;
+    scene.add(pts);
+    return pts;
+  }
+  const coldPts = airPoints(0x7dd3fc, 0.045), hotPts = airPoints(0xfb923c, 0.045);
+  const AISLE_Z0 = -4.35, AISLE_Z1 = 0.65;
+  const cold = [], hotAir = [];
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const spawnCold = (p = {}) => Object.assign(p, { x: rnd(-1.75, 1.75), y: 0.02, z: rnd(AISLE_Z0, AISLE_Z1), vy: rnd(0.5, 0.9), life: rnd(0, 1) });
+  const spawnHot = (p = {}) => { const s = Math.random() < 0.5 ? -1 : 1; return Object.assign(p, { s, x: s * 3.3, y: rnd(0.2, 2.1), z: rnd(AISLE_Z0, AISLE_Z1), phase: 0 }); };
+  for (let i = 0; i < AIR; i++) { cold.push(spawnCold()); const h = spawnHot(); h.x = h.s * rnd(3.3, 4.2); h.y = rnd(0.3, 4.1); hotAir.push(h); }
+  let airLevel = 1; // 0 = mati, 1 = normal, 2 = disorot
 
   // Rak kabel di atas rak (cable tray)
   const trayMat = mat(0xd4a72c, { metalness: 0.4, roughness: 0.5 });
@@ -454,43 +536,119 @@ export function createDataCenter(container, { onRackClick } = {}) {
   }
   const pulseGeo = new THREE.SphereGeometry(0.045, 10, 8);
   const pulses = [];
-  function addPulse(points, color, tags, speed = 1.4) {
+  function addPulse(points, color, tags, speed = 1.4, src = []) {
     const mesh = new THREE.Mesh(pulseGeo, new THREE.MeshBasicMaterial({ color }));
     mesh.visible = false;
     scene.add(mesh);
     const path = makePath(points);
-    pulses.push({ mesh, path, tags, speed, d: Math.random() * path.total, reverse: Math.random() < 0.5 });
+    pulses.push({ mesh, path, tags, speed, src, d: Math.random() * path.total, reverse: Math.random() < 0.5 });
   }
   const spine = byId["NET-01"], border = byId["NET-02"], ctrl = byId["CTRL-01"];
   for (const r of racks) {
     if (r.type === "network") continue;
-    addPulse(route(r, spine), 0x38bdf8, ["data", r.type, "network"]);
-    if (r !== ctrl) addPulse(route(ctrl, r), 0xc084fc, ["controller"], 1.1);
+    addPulse(route(r, spine), 0x38bdf8, ["data", r.type, "network"], 1.4, [r.id, "NET-01"]);
+    if (r !== ctrl) addPulse(route(ctrl, r), 0xc084fc, ["controller"], 1.1, ["CTRL-01", r.id, "NET-01"]);
   }
-  addPulse(route(border, spine), 0xfbbf24, ["network", "data"]);
-  for (let i = 0; i < 3; i++) addPulse([border.top, border.tray, new THREE.Vector3(border.x, 4.4, border.z)], 0xfbbf24, ["network"], 0.9);
+  addPulse(route(border, spine), 0xfbbf24, ["network", "data"], 1.4, ["NET-01", "NET-02"]);
+  for (let i = 0; i < 3; i++) addPulse([border.top, border.tray, new THREE.Vector3(border.x, 4.4, border.z)], 0xfbbf24, ["network"], 0.9, ["NET-02"]);
 
   // Alur "membuat VM": pengguna → border → spine → controller → compute → storage
   const startPt = new THREE.Vector3(0, 1.4, 1.6);
-  const flowRacks = [border, spine, ctrl, byId["CMP-03"], byId["STO-02"]];
-  const flowPts = [startPt, new THREE.Vector3(0, TRAY_Y, 1.6), new THREE.Vector3(0, TRAY_Y, CROSS_Z), new THREE.Vector3(border.x, TRAY_Y, CROSS_Z), border.tray, border.top];
-  const flowMarks = [];
-  for (let i = 1; i < flowRacks.length; i++) {
-    const seg = route(flowRacks[i - 1], flowRacks[i]);
-    flowPts.push(...seg.slice(1));
-  }
-  const flowPath = makePath(flowPts);
-  {
-    // jarak tempuh saat bola tiba di tiap rak
+  // Jalur bola cahaya dari titik awal melewati daftar rak berurutan
+  function buildFlow(list, start) {
+    const first = list[0];
+    const pts = [start, new THREE.Vector3(start.x, TRAY_Y, start.z)];
+    if (Math.abs(start.z - first.z) > 0.01 || Math.abs(start.x - first.x) > 0.01) {
+      pts.push(new THREE.Vector3(start.x, TRAY_Y, CROSS_Z), new THREE.Vector3(first.x, TRAY_Y, CROSS_Z));
+    }
+    pts.push(first.tray, first.top);
+    for (let i = 1; i < list.length; i++) pts.push(...route(list[i - 1], list[i]).slice(1));
+    const path = makePath(pts);
+    const marks = [];
     let k = 0;
-    for (let i = 0; i < flowPts.length; i++) if (flowPts[i] === flowRacks[k]?.top) { flowMarks.push({ d: flowPath.lens[i], rack: flowRacks[k] }); k++; }
+    for (let i = 0; i < pts.length; i++) if (pts[i] === list[k]?.top) { marks.push({ d: path.lens[i], rack: list[k] }); k++; }
+    return { path, marks };
   }
+  const defaultFlow = buildFlow([border, spine, ctrl, byId["CMP-03"], byId["STO-02"]], startPt);
+  const flowPath = defaultFlow.path, flowMarks = defaultFlow.marks;
+  let oneShot = null; // alur sekali jalan dari aksi praktikum
   const flowBall = new THREE.Mesh(new THREE.SphereGeometry(0.09, 16, 12), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
   const flowHalo = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 12), new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.3, depthWrite: false }));
   flowBall.add(flowHalo);
   flowBall.visible = false;
   scene.add(flowBall);
   let flowD = 0;
+
+  // ---------- Meja operator & laptop (untuk praktikum) ----------
+  let power = null; // null = semua menyala (sesi materi); objek {id: bool} = sesi praktikum
+  const DESK = new THREE.Vector3(1.7, 0, -5.75);
+  const desk = new THREE.Group();
+  desk.position.copy(DESK);
+  scene.add(desk);
+  const deskTop = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.05, 0.65), mat(0x9ca3af, { metalness: 0.4 }));
+  deskTop.position.y = 0.78;
+  deskTop.castShadow = deskTop.receiveShadow = true;
+  desk.add(deskTop);
+  for (const [lx, lz] of [[-0.6, -0.28], [0.6, -0.28], [-0.6, 0.28], [0.6, 0.28]]) {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.78, 0.04), mat(0x4b5563));
+    leg.position.set(lx, 0.39, lz);
+    desk.add(leg);
+  }
+  const laptop = new THREE.Group();
+  laptop.position.set(0, 0.805, 0.05);
+  desk.add(laptop);
+  const lapBase = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.02, 0.32), mat(0x374151, { metalness: 0.5 }));
+  laptop.add(lapBase);
+  const lapLid = new THREE.Group();
+  lapLid.position.set(0, 0.01, -0.16);
+  lapLid.rotation.x = -0.25;
+  laptop.add(lapLid);
+  const lidBack = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.3, 0.012), mat(0x374151, { metalness: 0.5 }));
+  lidBack.position.y = 0.15;
+  lapLid.add(lidBack);
+  const scrCanvas = document.createElement("canvas");
+  scrCanvas.width = 512;
+  scrCanvas.height = 320;
+  const scrTex = new THREE.CanvasTexture(scrCanvas);
+  scrTex.colorSpace = THREE.SRGBColorSpace;
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.43, 0.27), new THREE.MeshBasicMaterial({ map: scrTex }));
+  screen.position.set(0, 0.15, 0.007);
+  lapLid.add(screen);
+  function drawScreen(lines = []) {
+    const c = scrCanvas.getContext("2d");
+    c.fillStyle = "#0f172a";
+    c.fillRect(0, 0, 512, 320);
+    c.fillStyle = "#0891b2";
+    c.fillRect(0, 0, 512, 40);
+    c.fillStyle = "#fff";
+    c.font = "bold 22px system-ui, sans-serif";
+    c.fillText("☁ Konsol Cloud Simulasi", 14, 28);
+    c.font = "18px ui-monospace, monospace";
+    (lines.length ? lines : ["Klik laptop untuk", "mulai praktikum."]).slice(0, 9).forEach((l, i) => {
+      c.fillStyle = i === 0 ? "#67e8f9" : "#cbd5e1";
+      c.fillText(String(l).slice(0, 40), 16, 76 + i * 27);
+    });
+    scrTex.needsUpdate = true;
+  }
+  drawScreen();
+  const lapHit = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.4, 0.45), new THREE.MeshBasicMaterial({ visible: false }));
+  lapHit.position.set(0, 0.15, -0.05);
+  laptop.add(lapHit);
+  const LAPTOP = { id: "LAPTOP", laptop: true };
+  lapHit.userData.rack = LAPTOP;
+  screen.userData.rack = LAPTOP;
+  clickables.push(lapHit, screen);
+  // Penanda melayang di atas laptop saat sesi praktikum
+  const marker = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.2, 16), new THREE.MeshBasicMaterial({ color: 0x22d3ee }));
+  marker.rotation.x = Math.PI;
+  marker.position.set(DESK.x, 1.55, DESK.z + 0.05);
+  marker.visible = false;
+  scene.add(marker);
+  const lapTag = makeNameTag("💻 Klik laptop untuk praktikum", { bg: "rgba(8,145,178,.92)" });
+  lapTag.scale.multiplyScalar(0.75);
+  lapTag.position.set(DESK.x, 1.85, DESK.z + 0.05);
+  lapTag.visible = false;
+  scene.add(lapTag);
 
   // ---------- Guru & mahasiswa ----------
   const teacher = makeCharacter({ skin: SKIN[0], shirt: 0x2f6fde, hair: 0x3a3f58, pants: 0x222831, hijab: true, scale: 1.08 });
@@ -537,7 +695,8 @@ export function createDataCenter(container, { onRackClick } = {}) {
   el.addEventListener("pointerup", (e) => {
     if (drag && !drag.moved) {
       const r = pick(e);
-      if (r) { r.glowUntil = performance.now() + 900; onRackClick?.(r); }
+      if (r?.laptop) onLaptopClick?.();
+      else if (r) { r.glowUntil = performance.now() + 900; onRackClick?.(r); }
     }
   });
   window.addEventListener("pointerup", () => (drag = null));
@@ -578,7 +737,19 @@ export function createDataCenter(container, { onRackClick } = {}) {
     return left >= list.length - left ? -1 : 1;
   }
 
+  let practice = false;
   function updateFocusTargets() {
+    if (practice) {
+      tTarget = { pos: new THREE.Vector3(2.75, 0, -5.05), rot: -1.25, point: null };
+      return;
+    }
+    if (focus === "support") {
+      // Kamera di lorong panas kanan, menghadap unit CRAC-2 di ujungnya
+      tTarget = { pos: new THREE.Vector3(2.75, 0, 1.3), rot: Math.PI + 0.4, point: 1 };
+      rackCam.pos.set(3.9, 2.3, -4.9);
+      rackCam.look.set(3.75, 1.15, 2.1);
+      return;
+    }
     const list = focusRacks();
     if (!list.length) {
       tTarget = { pos: HOME.pos.clone(), rot: HOME.rot, point: null };
@@ -617,6 +788,9 @@ export function createDataCenter(container, { onRackClick } = {}) {
       const dist = Math.max((BH + 0.4) / 2 / tanV, (BW + 0.4) / 2 / (tanV * camera.aspect));
       camTarget.set(yaw * 4, BY + pitch * 1.5, Math.min(BZ + dist, 3));
       lookTarget.set(yaw * 4, BY + pitch * 1.5, BZ);
+    } else if (view === "laptop") {
+      camTarget.set(-0.9 + yaw * 3, 2.7 + pitch * 2, -1.6);
+      lookTarget.set(1.3, 0.9, -5.0);
     } else if (view === "rack") {
       camTarget.copy(rackCam.pos).add(tmp.set(yaw * 2, pitch * 2, 0));
       lookTarget.copy(rackCam.look);
@@ -642,25 +816,73 @@ export function createDataCenter(container, { onRackClick } = {}) {
       const focused = focus === r.type;
       const flash = now < r.glowUntil;
       r.glow.material.opacity = flash ? 0.35 : focused ? pulse : focus === "overview" ? 0.05 : 0;
-      r.edges.visible = focused || flash;
+      r.edges.visible = focused || flash || (practice && r.busy);
     }
+
+    for (const c of cracs) c.face.material.emissive?.setHex(focus === "support" || now < c.glowUntil ? 0x0e3a4a : 0x000000);
 
     // Bola cahaya
     for (const p of pulses) {
-      const vis = focus === "flow" ? false : !focus || focus === "overview" ? p.tags[0] === "data" : p.tags.includes(focus);
+      let vis = focus === "flow" ? false : !focus || focus === "overview" ? p.tags[0] === "data" : p.tags.includes(focus);
+      if (power) vis = p.src.every((id) => power[id]);
       p.mesh.visible = vis;
       if (!vis) continue;
       p.d = (p.d + dt * p.speed) % p.path.total;
       pointAt(p.path, p.reverse ? p.path.total - p.d : p.d, p.mesh.position);
     }
-    flowBall.visible = focus === "flow";
-    if (flowBall.visible) {
+    flowBall.visible = focus === "flow" || !!oneShot;
+    if (oneShot) {
+      const before = oneShot.d;
+      oneShot.d += dt * 2.2;
+      for (const m of oneShot.marks) if (before < m.d && oneShot.d >= m.d) m.rack.glowUntil = now + 1800;
+      pointAt(oneShot.path, oneShot.d, flowBall.position);
+      if (oneShot.d > oneShot.path.total + 0.3) oneShot = oneShot.next || null;
+    } else if (flowBall.visible) {
       const before = flowD;
       flowD += dt * 1.3;
       if (flowD > flowPath.total + 2) flowD = 0;
       for (const m of flowMarks) if (before < m.d && flowD >= m.d) m.rack.glowUntil = now + 1800;
       pointAt(flowPath, flowD, flowBall.position);
       flowHalo.scale.setScalar(1 + Math.sin(t * 8) * 0.2);
+    }
+
+    marker.position.y = 1.5 + Math.sin(t * 3) * 0.06;
+    marker.rotation.y = t * 2;
+
+    // Aliran udara pendingin
+    const anyCrac = cracs.some((c) => c.on);
+    const airOn = anyCrac && airLevel > 0;
+    coldPts.visible = hotPts.visible = airOn;
+    for (const c of cracs) for (const f of c.fans) f.rotation.y += c.on ? dt * 14 : 0;
+    if (airOn) {
+      const k = focus === "support" ? 1 : 0.75;
+      coldPts.material.opacity = hotPts.material.opacity = focus === "support" ? 0.95 : 0.55;
+      const cp = coldPts.geometry.attributes.position.array;
+      cold.forEach((p, i) => {
+        p.y += p.vy * dt * k;
+        // makin tinggi makin terhisap ke muka rak
+        const side = p.x < 0 ? -1 : 1;
+        if (p.y > 0.35) p.x += side * dt * k * (0.4 + p.y * 0.5);
+        if (Math.abs(p.x) > 2.12 || p.y > 2.3) spawnCold(p);
+        cp[i * 3] = p.x; cp[i * 3 + 1] = p.y; cp[i * 3 + 2] = p.z;
+      });
+      coldPts.geometry.attributes.position.needsUpdate = true;
+      const hp = hotPts.geometry.attributes.position.array;
+      hotAir.forEach((p, i) => {
+        if (p.y < 4.05) {
+          p.x += p.s * dt * k * 0.5;
+          if (Math.abs(p.x) > 4.3) p.x = p.s * 4.3;
+          p.y += dt * k * (0.35 + Math.abs(p.x) * 0.1);
+        } else {
+          // di bawah plafon: mengalir kembali ke CRAC
+          p.y = 4.1;
+          p.z += dt * k * 1.4;
+          p.x += (p.s * 3.9 - p.x) * dt;
+        }
+        if (p.z > 1.6) spawnHot(p);
+        hp[i * 3] = p.x; hp[i * 3 + 1] = p.y; hp[i * 3 + 2] = p.z;
+      });
+      hotPts.geometry.attributes.position.needsUpdate = true;
     }
 
     // Guru berjalan ke rak yang dibahas
@@ -747,6 +969,56 @@ export function createDataCenter(container, { onRackClick } = {}) {
     // focus: jenis rak yang dibahas materi ini ("compute", "storage", "network",
     // "controller"), "overview", "flow", atau null.
     // locks: {jenis: "Materi N"} untuk rak yang belum boleh dibuka.
+    // Sesi praktikum: rak mengikuti kondisi simulasi cloud (menyala/mati, jumlah instans).
+    setPractice(st) {
+      practice = !!st;
+      marker.visible = lapTag.visible = practice;
+      if (!st) {
+        power = null;
+        for (const c of cracs) if (!c.on) { c.on = true; c.face.material.map = cracTex.on; }
+        for (const r of racks) { r.ledGroup.visible = true; r.busy = false; if (r.sub !== r.baseSub) { r.sub = r.baseSub; paintLabel(r); } }
+        updateFocusTargets();
+        return;
+      }
+      focus = null;
+      power = st.dc;
+      for (const c of cracs) {
+        const on = !!power[c.id];
+        if (on !== c.on) { c.on = on; c.face.material.map = on ? cracTex.on : cracTex.off; }
+      }
+      for (const r of racks) {
+        const off = !power[r.id];
+        let sub = r.baseSub;
+        if (r.type === "compute") {
+          const n = st.instances.filter((i) => i.host === r.id && (i.state === "running" || i.state === "pending")).length;
+          r.busy = n > 0;
+          if (n) sub = `${n} instans EC2`;
+        } else if (r.type === "storage") {
+          const n = st.volumes.filter((v) => v.node === r.id).length;
+          r.busy = n > 0;
+          if (n) sub = `${n} volume EBS`;
+        }
+        r.overlay.visible = off;
+        r.ledGroup.visible = !off;
+        const lockText = off ? "⏻ MATI" : "";
+        if (off !== r.locked || lockText !== r.lockText || sub !== r.sub) {
+          r.locked = off;
+          r.lockText = lockText;
+          r.sub = sub;
+          paintLabel(r);
+        }
+      }
+      drawScreen(st.log.slice(0, 8).map((l) => l.text));
+      updateFocusTargets();
+    },
+    // Bola cahaya sekali jalan dari laptop melewati rak-rak (aksi di konsol).
+    flowOnce(ids) {
+      const list = ids.map((id) => byId[id]).filter(Boolean);
+      if (!list.length) return;
+      const f = buildFlow(list, new THREE.Vector3(DESK.x, 1.0, DESK.z));
+      const shot = { ...f, d: 0 };
+      if (oneShot) { let q = oneShot; while (q.next) q = q.next; q.next = shot; } else oneShot = shot;
+    },
     setRacks({ focus: f = null, locks = {} } = {}) {
       focus = f;
       for (const r of racks) {
@@ -762,7 +1034,7 @@ export function createDataCenter(container, { onRackClick } = {}) {
       flowD = 0;
       updateFocusTargets();
     },
-    hasFocusRacks() { return focusRacks().length > 0 || focus === "flow"; },
+    hasFocusRacks() { return focusRacks().length > 0 || focus === "flow" || focus === "support"; },
 
     setPeople(list) {
       const ids = new Set(list.slice(0, SEAT_ORDER.length).map((p) => p.id));

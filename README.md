@@ -25,6 +25,21 @@ Mata kuliah dengan `room: "datacenter"` di `js/courses.js` memakai ruang data ce
 - Kolom `rack` pada tiap materi menentukan rak yang disorot dan dibuka. Rak materi yang belum terbuka tampil gelap dan terkunci.
 - Klik rak untuk melihat penjelasannya (teks diatur di `racks` pada data mata kuliah).
 
+## Materi & praktikum Cloud Computing (berbasis AWS)
+
+- **Sesi Materi** (`#kelas-cloud-computing`): 10 materi mengikuti urutan topik AWS Cloud Foundations / AWS Certified
+  Cloud Practitioner (konsep cloud, ekonomi & penagihan, infrastruktur global, keamanan & IAM, VPC, EC2, storage,
+  database, arsitektur, Auto Scaling & monitoring). Teks ditulis ulang dalam Bahasa Indonesia.
+- **Sesi Praktikum** (`#praktikum-cloud-computing`): 7 praktikum dikerjakan lewat **laptop di meja operator** ruang
+  data center yang membuka *Konsol Cloud Simulasi* (`js/console.js`, logika di `js/cloudsim.js`): menyalakan data
+  center, IAM, VPC, EC2 + key pair + security group + SSH, Apache + Elastic IP, EBS + S3 website, AMI + Auto Scaling +
+  CloudWatch. Setiap langkah dicek otomatis; praktikum terbuka setelah materi terkait selesai.
+- Rak di ruangan 3D ikut bereaksi: rak mati tampak gelap, pendingin CRAC dan aliran udara mengikuti status, jumlah
+  instans/volume tampil di label rak, dan bola cahaya menunjukkan alur setiap aksi.
+- Ini simulasi untuk belajar, bukan konsol AWS asli; tidak ada sumber daya cloud sungguhan yang dibuat.
+- Kerangka topik diadaptasi dari repositori [Amey-Thakur/AWS-CERTIFIED-CLOUD-PRACTITIONER-CLF-C01](https://github.com/Amey-Thakur/AWS-CERTIFIED-CLOUD-PRACTITIONER-CLF-C01) (CC BY 4.0).
+  Slide AWS Academy, buku, dan kumpulan soal ujian di repositori itu tidak disalin.
+
 ## Mengubah isi
 
 - **Mata kuliah & materi**: `js/courses.js`. Salin satu objek kursus untuk menambah kelas baru.
