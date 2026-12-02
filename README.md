@@ -11,7 +11,7 @@ tanpa proses build, sehingga bisa langsung di-deploy ke GitHub Pages.
 - Pengunjung memilih kelas dan langsung bisa membuka **materi 1** tanpa identitas.
 - Setiap materi diakhiri satu pertanyaan dari "teman sekelas". Materi berikutnya terbuka setelah dijawab benar.
 - Untuk membuka materi ke-2 dan seterusnya, pengunjung mengisi **nama + email** atau **masuk dengan Google** (sekali saja, tanpa absensi).
-- Guru virtual "berbicara" lewat balon teks; suara (text-to-speech bahasa Indonesia) bisa diaktifkan.
+- Guru virtual "berbicara" lewat balon teks; suara bisa diaktifkan (`js/voice.js`). Suara selalu memakai suara Bahasa Indonesia di perangkat pengunjung (Google, Microsoft Gadis/Ardi, atau Damayanti); bila tidak ada, guru hanya tampil sebagai teks dan pengunjung diberi petunjuk memasangnya. Lafal singkatan (VM, CPU, API, dll.) diatur di `LAFAL`.
 - Progres dan identitas disimpan di browser pengunjung (localStorage).
 
 ## Ruang data center (Cloud Computing)

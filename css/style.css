@@ -227,3 +227,4 @@ dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top
 @media (max-width: 960px) {
   .rack-card { top: 48px; left: 8px; max-height: calc(100% - 110px); font-size: .9rem; }
 }
+.toast { max-width: min(420px, calc(100vw - 40px)); }

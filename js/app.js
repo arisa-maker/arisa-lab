@@ -4,6 +4,7 @@ import { createClassroom } from "./scene.js";
 import { createDataCenter, RACK_TYPES } from "./datacenter.js";
 import { createBuilding } from "./building.js";
 import { joinClass } from "./presence.js";
+import { speakIndonesian, indonesianVoice, installHint } from "./voice.js";
 
 const $ = (s) => document.querySelector(s);
 const store = {
@@ -17,12 +18,12 @@ const MODE = new URLSearchParams(location.search).get("mode") === "local" ? "loc
 let lookId = store.get("vl-look", null);
 if (!lookId) { lookId = Math.random().toString(36).slice(2, 12); store.set("vl-look", lookId); }
 
-function toast(text) {
+function toast(text, ms = 4500) {
   const t = document.createElement("div");
   t.className = "toast";
   t.textContent = text;
   $("#toasts").appendChild(t);
-  setTimeout(() => t.remove(), 4500);
+  setTimeout(() => t.remove(), ms);
 }
 
 // ---------- Identitas ----------
@@ -88,10 +89,23 @@ function setupGoogle() {
 // ---------- Suara guru (opsional) ----------
 let voiceOn = store.get("vl-voice", false);
 const voiceBtn = $("#voice");
-function renderVoice() { voiceBtn.textContent = voiceOn ? "🔊 Suara guru: aktif" : "🔇 Suara guru: mati"; voiceBtn.setAttribute("aria-pressed", voiceOn); }
-voiceBtn.addEventListener("click", () => { voiceOn = !voiceOn; store.set("vl-voice", voiceOn); if (!voiceOn) window.speechSynthesis?.cancel(); renderVoice(); });
+function renderVoice() {
+  voiceBtn.textContent = voiceOn ? "🔊 Suara guru: aktif" : "🔇 Suara guru: mati";
+  voiceBtn.setAttribute("aria-pressed", voiceOn);
+  const v = indonesianVoice();
+  voiceBtn.title = v ? `Suara: ${v.name}` : "Suara Bahasa Indonesia belum tersedia di perangkat ini";
+}
+voiceBtn.addEventListener("click", () => {
+  voiceOn = !voiceOn;
+  store.set("vl-voice", voiceOn);
+  if (!voiceOn) window.speechSynthesis?.cancel();
+  renderVoice();
+  if (voiceOn) speak($("#bubble").textContent || "Halo, suara guru sudah aktif.", room);
+});
 renderVoice();
+setTimeout(renderVoice, 3000);
 
+let noVoiceWarned = false;
 let bubbleTimer = 0;
 function speak(text, room) {
   const bubble = $("#bubble");
@@ -102,15 +116,18 @@ function speak(text, room) {
   clearTimeout(bubbleTimer);
   bubbleTimer = setTimeout(() => bubble.classList.add("fade"), ms + 2500);
   room.talk(ms);
-  if (voiceOn && "speechSynthesis" in window) {
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = "id-ID";
-    const v = speechSynthesis.getVoices().find((v) => v.lang?.startsWith("id"));
-    if (v) u.voice = v;
-    u.onend = () => { room.stopTalk(); clearTimeout(bubbleTimer); bubbleTimer = setTimeout(() => bubble.classList.add("fade"), 2000); };
-    room.talk(60000);
-    speechSynthesis.speak(u);
+  if (voiceOn) {
+    // Hanya bersuara dengan suara Bahasa Indonesia, tidak pernah dengan aksen asing.
+    speakIndonesian(text, {
+      onstart: () => room.talk(60000),
+      onend: () => { room.stopTalk(); clearTimeout(bubbleTimer); bubbleTimer = setTimeout(() => bubble.classList.add("fade"), 2000); },
+    }).then((ok) => {
+      renderVoice();
+      if (!ok && !noVoiceWarned) {
+        noVoiceWarned = true;
+        toast(`Perangkat ini belum punya suara Bahasa Indonesia, jadi guru hanya tampil sebagai teks. ${installHint()}`, 12000);
+      }
+    });
   }
 }
 
