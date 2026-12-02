@@ -168,8 +168,9 @@ export function createConsole(dialog, cloud, { getSteps, onClose, onOpenRack } =
             ? h("p", {}, pill("MFA aktif", "ok"), " Akun root terlindungi. Pakai user IAM untuk pekerjaan sehari-hari.")
             : h("div", {},
                 h("p", { class: "cx-muted" }, "Di dunia nyata kamu memindai kode QR dengan aplikasi authenticator di ponsel. Di simulasi ini tidak perlu ponsel: ketik 6 angka di bawah ini, lalu tekan Aktifkan MFA."),
-                h("div", { class: "cx-mfa" }, "📱 ", h("b", {}, mfaCode)),
-                h("div", { class: "cx-row" }, field("Kode MFA", input("mfa", { inputmode: "numeric", maxlength: 6, placeholder: "6 digit" })),
+                h("div", { class: "cx-mfa" }, "📱 ", h("b", {}, mfaCode),
+                  h("button", { class: "cx-btn ghost small", type: "button", onclick: () => { const el = pageEl.querySelector('[data-k="mfa"]'); if (el) { el.value = mfaCode; memo.mfa = mfaCode; } } }, "Salin ke kotak kode")),
+                h("div", { class: "cx-row" }, field("Kode MFA", input("mfa", { type: "text", inputmode: "numeric", autocomplete: "one-time-code", maxlength: 7, placeholder: "6 digit" })),
                   btn("Aktifkan MFA", () => run(cloud.enableMfa(val("mfa"), mfaCode)))))),
         card("2. Grup",
           h("div", { class: "cx-row" },

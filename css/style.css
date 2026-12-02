@@ -310,6 +310,8 @@ dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top
 .cx-rack small { font-size: .75rem; }
 .cx-rack.on { background: #0f2b3d; color: #e2f3fb; box-shadow: inset 3px 0 0 #22c55e; }
 .cx-mfa { font-size: 1.6rem; letter-spacing: .2em; background: #0f172a; color: #67e8f9; display: inline-block; padding: 6px 14px; border-radius: 10px; margin-bottom: 8px; }
+.cx-mfa { display: inline-flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.cx-mfa .cx-btn { letter-spacing: normal; }
 .cx-gauge { position: relative; height: 26px; background: #e5e7eb; border-radius: 8px; overflow: hidden; margin: 8px 0 12px; }
 .cx-gauge i { position: absolute; inset: 0 auto 0 0; transition: width .6s; }
 .cx-gauge span { position: relative; padding: 0 10px; line-height: 26px; font-weight: 600; font-size: .85rem; }
