@@ -601,23 +601,43 @@ export function createDataCenter(container, { onRackClick, onLaptopClick } = {})
   scene.add(flowBall);
   let flowD = 0;
 
-  // ---------- Meja operator & laptop (untuk praktikum) ----------
+  // ---------- Laptop teknisi di rak (untuk praktikum) ----------
   let power = null; // null = semua menyala (sesi materi); objek {id: bool} = sesi praktikum
-  const DESK = new THREE.Vector3(1.7, 0, -5.75);
+  // Laptop di rak laptop geser (sliding shelf 1U) yang terpasang di muka rak CTRL-01,
+  // seperti teknisi data center yang menyambungkan laptop ke rak lewat kabel konsol.
+  const host = byId["CTRL-01"];
+  const SHELF_Y = 1.08, SHELF_OUT = 0.42;
+  const DESK = new THREE.Vector3(host.x - host.s * (RACK_D / 2 + SHELF_OUT / 2), 0, host.z);
   const desk = new THREE.Group();
   desk.position.copy(DESK);
+  desk.rotation.y = host.s > 0 ? -Math.PI / 2 : Math.PI / 2; // muka laptop menghadap lorong dingin
   scene.add(desk);
-  const deskTop = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.05, 0.65), mat(0x9ca3af, { metalness: 0.4 }));
-  deskTop.position.y = 0.78;
-  deskTop.castShadow = deskTop.receiveShadow = true;
-  desk.add(deskTop);
-  for (const [lx, lz] of [[-0.6, -0.28], [0.6, -0.28], [-0.6, 0.28], [0.6, 0.28]]) {
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.78, 0.04), mat(0x4b5563));
-    leg.position.set(lx, 0.39, lz);
-    desk.add(leg);
+  const shelf = new THREE.Mesh(new THREE.BoxGeometry(RACK_W - 0.06, 0.025, SHELF_OUT + 0.05), mat(0x1f2937, { metalness: 0.6, roughness: 0.4 }));
+  shelf.position.set(0, SHELF_Y, 0.02);
+  shelf.castShadow = shelf.receiveShadow = true;
+  desk.add(shelf);
+  // Rel geser di kiri-kanan rak laptop
+  for (const sx of [-1, 1]) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.04, SHELF_OUT + 0.1), mat(0x9ca3af, { metalness: 0.7 }));
+    rail.position.set(sx * (RACK_W / 2 - 0.04), SHELF_Y - 0.01, -0.03);
+    desk.add(rail);
   }
+  // Bibir depan rak laptop
+  const lip = new THREE.Mesh(new THREE.BoxGeometry(RACK_W - 0.06, 0.05, 0.015), mat(0x111827));
+  lip.position.set(0, SHELF_Y + 0.012, SHELF_OUT / 2 + 0.045);
+  desk.add(lip);
+  // Kabel konsol (biru) dari laptop ke switch di rak
+  const cableCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.2, SHELF_Y + 0.03, 0.0),
+    new THREE.Vector3(0.3, SHELF_Y - 0.08, -0.12),
+    new THREE.Vector3(0.26, SHELF_Y + 0.25, -0.2),
+    new THREE.Vector3(0.22, RACK_H - 0.12, -SHELF_OUT / 2 - 0.02),
+  ]);
+  const cable = new THREE.Mesh(new THREE.TubeGeometry(cableCurve, 24, 0.006, 6), mat(0x38bdf8));
+  desk.add(cable);
   const laptop = new THREE.Group();
-  laptop.position.set(0, 0.805, 0.05);
+  laptop.position.set(0, SHELF_Y + 0.023, 0.04);
+  laptop.scale.setScalar(0.92);
   desk.add(laptop);
   const lapBase = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.02, 0.32), mat(0x374151, { metalness: 0.5 }));
   laptop.add(lapBase);
@@ -663,12 +683,12 @@ export function createDataCenter(container, { onRackClick, onLaptopClick } = {})
   // Penanda melayang di atas laptop saat sesi praktikum
   const marker = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.2, 16), new THREE.MeshBasicMaterial({ color: 0x22d3ee }));
   marker.rotation.x = Math.PI;
-  marker.position.set(DESK.x, 1.55, DESK.z + 0.05);
+  marker.position.set(DESK.x, 1.7, DESK.z);
   marker.visible = false;
   scene.add(marker);
   const lapTag = makeNameTag("💻 Klik laptop untuk praktikum", { bg: "rgba(8,145,178,.92)" });
   lapTag.scale.multiplyScalar(0.75);
-  lapTag.position.set(DESK.x, 1.85, DESK.z + 0.05);
+  lapTag.position.set(DESK.x - host.s * 0.1, 2.0, DESK.z);
   lapTag.visible = false;
   scene.add(lapTag);
 
@@ -811,8 +831,8 @@ export function createDataCenter(container, { onRackClick, onLaptopClick } = {})
       camTarget.set(yaw * 4, BY + pitch * 1.5, Math.min(BZ + dist, 3));
       lookTarget.set(yaw * 4, BY + pitch * 1.5, BZ);
     } else if (view === "laptop") {
-      camTarget.set(-0.9 + yaw * 3, 2.7 + pitch * 2, -1.6);
-      lookTarget.set(1.3, 0.9, -5.0);
+      camTarget.set(0.5 + yaw * 3, 1.8 + pitch * 2, -2.75);
+      lookTarget.set(DESK.x, 1.15, DESK.z - 0.35);
     } else if (view === "rack") {
       camTarget.copy(rackCam.pos).add(tmp.set(yaw * 2, pitch * 2, 0));
       lookTarget.copy(rackCam.look);
@@ -868,7 +888,7 @@ export function createDataCenter(container, { onRackClick, onLaptopClick } = {})
       flowHalo.scale.setScalar(1 + Math.sin(t * 8) * 0.2);
     }
 
-    marker.position.y = 1.5 + Math.sin(t * 3) * 0.06;
+    marker.position.y = 1.72 + Math.sin(t * 3) * 0.06;
     marker.rotation.y = t * 2;
 
     // Aliran udara pendingin
@@ -1042,7 +1062,7 @@ export function createDataCenter(container, { onRackClick, onLaptopClick } = {})
     flowOnce(ids) {
       const list = ids.map((id) => byId[id]).filter(Boolean);
       if (!list.length) return;
-      const f = buildFlow(list, new THREE.Vector3(DESK.x, 1.0, DESK.z));
+      const f = buildFlow(list, new THREE.Vector3(DESK.x, SHELF_Y + 0.1, DESK.z));
       const shot = { ...f, d: 0 };
       if (oneShot) { let q = oneShot; while (q.next) q = q.next; q.next = shot; } else oneShot = shot;
     },

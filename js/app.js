@@ -344,7 +344,7 @@ function syncViewButtons() {
   const rb = $("#rack-btn");
   if (labMode === "practice") {
     rb.hidden = !dc;
-    rb.textContent = "💻 Lihat meja laptop";
+    rb.textContent = "💻 Lihat laptop di rak";
     rb.classList.toggle("on", v === "laptop");
     return;
   }

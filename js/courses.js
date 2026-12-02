@@ -50,7 +50,7 @@ export const COURSES = [
       {
         title: "Sisi Penyedia: Menyalakan Data Center",
         after: 3,
-        say: "Hari ini kalian jadi teknisi data center. Sebelum pelanggan bisa memakai cloud, penyedia harus menyalakan pendingin, jaringan, controller, lalu server. Buka laptop di meja operator.",
+        say: "Hari ini kalian jadi teknisi data center. Sebelum pelanggan bisa memakai cloud, penyedia harus menyalakan pendingin, jaringan, controller, lalu server. Buka laptop yang terpasang di rak CTRL-01.",
         intro: "Nyalakan data center dengan urutan yang benar. Perhatikan apa yang terjadi di ruangan setiap kali sebuah rak menyala.",
         steps: [
           { text: "Nyalakan kedua unit pendingin <b>CRAC-1</b> dan <b>CRAC-2</b>", where: ["dc"], check: (s) => s.dc["CRAC-1"] && s.dc["CRAC-2"] },
