@@ -208,3 +208,22 @@ dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top
 @media (max-width: 760px) {
   .door-card { bottom: 140px; }
 }
+
+/* ---------- Ruang data center ---------- */
+.stage-layer { position: absolute; inset: 0; }
+.pill.accent { border-color: color-mix(in srgb, var(--accent) 45%, white); color: var(--accent); font-weight: 600; }
+.pill.accent.on { background: var(--accent); color: white; }
+.rack-card {
+  --rack: var(--accent);
+  position: absolute; left: 12px; top: 56px; width: min(320px, calc(100% - 24px)); max-height: calc(100% - 140px); overflow: auto;
+  padding: 14px 16px; background: rgba(255,255,255,.97); border-radius: var(--radius); border-top: 5px solid var(--rack);
+  box-shadow: 0 10px 28px rgba(10,20,40,.25); animation: fade .2s ease-out; z-index: 2;
+}
+.rack-card small { color: var(--rack); font-weight: 700; letter-spacing: .03em; }
+.rack-card h3 { margin: 2px 0 6px; font-size: 1.05rem; }
+.rack-card p { margin: 0 0 8px; font-size: .9rem; color: var(--muted); }
+.rack-card ul { margin: 0 0 10px; padding-left: 18px; font-size: .88rem; }
+.rack-card .actions { display: flex; justify-content: flex-end; gap: 8px; }
+@media (max-width: 960px) {
+  .rack-card { top: 48px; left: 8px; max-height: calc(100% - 110px); font-size: .9rem; }
+}

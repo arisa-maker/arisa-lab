@@ -1,6 +1,7 @@
 import { COURSES } from "./courses.js";
 import { CONFIG } from "./config.js";
 import { createClassroom } from "./scene.js";
+import { createDataCenter, RACK_TYPES } from "./datacenter.js";
 import { createBuilding } from "./building.js";
 import { joinClass } from "./presence.js";
 
@@ -283,6 +284,43 @@ function onUserChanged() {
   if (building && !$("#home").hidden) building.setName(u?.name || "", lookId);
 }
 
+// ---------- Ruang 3D per jenis (kelas biasa / data center) ----------
+const rooms = {};
+function getRoom(kind) {
+  for (const [k, r] of Object.entries(rooms)) r.layer.hidden = k !== kind;
+  if (!rooms[kind]) {
+    const layer = document.createElement("div");
+    layer.className = "stage-layer";
+    $("#stage").appendChild(layer);
+    const api = kind === "datacenter" ? createDataCenter(layer, { onRackClick: (r) => labApi?.rackClicked(r) }) : createClassroom(layer);
+    rooms[kind] = { layer, api };
+  }
+  return rooms[kind].api;
+}
+
+function setupRoomTexts(course) {
+  const dc = course.room === "datacenter";
+  $("#panel-hint").textContent = dc
+    ? "Baca materinya di layar depan ruang data center. Klik rak untuk melihat isinya, lalu jawab pertanyaan berikut."
+    : "Baca materinya di papan tulis, lalu jawab pertanyaan berikut.";
+  $("#board-zoom-btn").textContent = dc ? "🔍 Perbesar layar" : "🔍 Perbesar papan";
+  $(".back").textContent = "← Kembali ke lorong";
+  syncViewButtons();
+}
+
+function syncViewButtons() {
+  if (!room) return;
+  const dc = room.kind === "datacenter";
+  const v = room.getView();
+  $("#view-toggle").textContent =
+    v === "board" ? (dc ? "👀 Lihat seluruh ruangan" : "👀 Lihat seluruh kelas") : dc ? "📺 Fokus ke layar" : "📋 Fokus ke papan tulis";
+  const rb = $("#rack-btn");
+  rb.hidden = !dc || !room.hasFocusRacks();
+  rb.classList.toggle("on", v === "rack");
+}
+
+let labApi = null;
+let introTimer = 0;
 let currentCourse = null;
 async function renderLab(courseId) {
   const course = COURSES.find((c) => c.id === courseId);
@@ -294,8 +332,17 @@ async function renderLab(courseId) {
   building?.pause();
   document.documentElement.style.setProperty("--accent", course.color);
   $("#lab-title").textContent = `${course.code} · ${course.title}`;
-  if (!room) room = createClassroom($("#stage"));
+  room?.pause();
+  room = getRoom(course.room || "classroom");
   room.resume();
+  setupRoomTexts(course);
+  $("#rack-card").hidden = true;
+  if (room.kind === "datacenter" && !room.toured) {
+    // Saat pertama masuk: lihat seluruh ruangan sebentar, lalu fokus ke layar materi.
+    room.toured = true;
+    room.setView("class");
+    introTimer = setTimeout(() => { if (room.getView() === "class") { room.setView("board"); syncViewButtons(); } }, 4500);
+  }
   enterPresence(course);
 
   const key = `vl-progress-${course.id}`;
@@ -329,6 +376,8 @@ async function renderLab(courseId) {
       html: m.body,
     });
     setupPager(pages);
+    refreshRacks();
+    $("#rack-card").hidden = true;
     room.raiseHand(false);
     $("#module-num").textContent = `Materi ${current + 1} dari ${course.modules.length}`;
     $("#module-title").textContent = m.title;
@@ -336,6 +385,52 @@ async function renderLab(courseId) {
     speak(m.say, room);
     $("#panel").scrollTop = 0;
   }
+
+  // Rak terbuka bertahap: rak suatu materi baru bisa diklik setelah materi itu terbuka.
+  function refreshRacks() {
+    if (!room.setRacks) return;
+    const m = course.modules[current];
+    const locks = {};
+    course.modules.forEach((mod, i) => {
+      if (mod.rack && RACK_TYPES[mod.rack] && i > done) locks[mod.rack] = `Materi ${i + 1}`;
+    });
+    room.setRacks({ focus: m.rack || null, locks });
+    if (!room.hasFocusRacks() && room.getView() === "rack") room.setView("board");
+    syncViewButtons();
+  }
+
+  labApi = {
+    rackClicked(r) {
+      const info = course.racks?.[r.type];
+      if (!info) return;
+      const idx = course.modules.findIndex((m) => m.rack === r.type);
+      const card = $("#rack-card");
+      card.style.setProperty("--rack", RACK_TYPES[r.type].css);
+      $("#rack-id").textContent = r.locked ? `${r.id} · 🔒 terkunci` : r.id;
+      $("#rack-name").textContent = info.name;
+      const parts = $("#rack-parts");
+      parts.innerHTML = "";
+      const goto = $("#rack-goto");
+      goto.hidden = true;
+      if (r.locked) {
+        $("#rack-text").textContent = `Rak ini dibahas di Materi ${idx + 1}. Selesaikan materi sebelumnya untuk membukanya.`;
+      } else {
+        $("#rack-text").textContent = info.text;
+        for (const t of info.parts || []) {
+          const li = document.createElement("li");
+          li.textContent = t;
+          parts.appendChild(li);
+        }
+        if (idx >= 0 && idx !== current) {
+          goto.hidden = false;
+          goto.textContent = `Buka Materi ${idx + 1}`;
+          goto.onclick = () => { current = idx; card.hidden = true; show(); };
+        }
+      }
+      card.hidden = false;
+      speak(r.locked ? `Rak ${r.id} masih terkunci. Kita bahas di materi ${idx + 1}.` : `Ini ${info.name}. ${info.text}`, room);
+    },
+  };
 
   function renderQuiz(m) {
     const box = $("#quiz");
@@ -369,6 +464,7 @@ async function renderLab(courseId) {
           }
           done = current + 1;
           store.set(key, done);
+          refreshRacks();
         }
         if (current + 1 < course.modules.length) {
           fb.innerHTML = `Benar! 🎉 Materi berikutnya sudah terbuka. <button class="next">Lanjut ke materi ${current + 2} →</button>`;
@@ -415,10 +511,16 @@ $("#board-zoom-btn").addEventListener("click", () => {
 });
 $("#board-zoom-close").addEventListener("click", () => $("#board-zoom").close());
 $("#view-toggle").addEventListener("click", () => {
-  const v = room.getView() === "board" ? "class" : "board";
-  room.setView(v);
-  $("#view-toggle").textContent = v === "board" ? "👀 Lihat seluruh kelas" : "📋 Fokus ke papan tulis";
+  clearTimeout(introTimer);
+  room.setView(room.getView() === "board" ? "class" : "board");
+  syncViewButtons();
 });
+$("#rack-btn").addEventListener("click", () => {
+  clearTimeout(introTimer);
+  room.setView(room.getView() === "rack" ? "board" : "rack");
+  syncViewButtons();
+});
+$("#rack-close").addEventListener("click", () => ($("#rack-card").hidden = true));
 
 // ---------- Router ----------
 function route() {

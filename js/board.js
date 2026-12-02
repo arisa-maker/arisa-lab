@@ -107,17 +107,27 @@ export function layoutBoard(blocks, titleH = 120) {
   return { pages, size };
 }
 
-export function drawBoard(canvas, { title, label, color, layout, page = 0 }) {
+export function drawBoard(canvas, { title, label, color, layout, page = 0, theme = "chalk" }) {
   canvas.width = BOARD_W;
   canvas.height = BOARD_H;
   const ctx = canvas.getContext("2d");
   // Permukaan papan hijau dengan bekas hapusan kapur
-  ctx.fillStyle = "#24453a";
-  ctx.fillRect(0, 0, BOARD_W, BOARD_H);
-  let seed = 7;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  ctx.fillStyle = "rgba(255,255,255,0.035)";
-  for (let i = 0; i < 70; i++) ctx.fillRect(rnd() * BOARD_W, rnd() * BOARD_H, 120 + rnd() * 200, 3 + rnd() * 5);
+  if (theme === "screen") {
+    // Layar monitor ruang data center (NOC): biru gelap dengan garis kisi halus
+    ctx.fillStyle = "#0d1a2d";
+    ctx.fillRect(0, 0, BOARD_W, BOARD_H);
+    ctx.strokeStyle = "rgba(120,170,255,0.06)";
+    ctx.lineWidth = 2;
+    for (let x = 0; x < BOARD_W; x += 64) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, BOARD_H); ctx.stroke(); }
+    for (let y = 0; y < BOARD_H; y += 64) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(BOARD_W, y); ctx.stroke(); }
+  } else {
+    ctx.fillStyle = "#24453a";
+    ctx.fillRect(0, 0, BOARD_W, BOARD_H);
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    ctx.fillStyle = "rgba(255,255,255,0.035)";
+    for (let i = 0; i < 70; i++) ctx.fillRect(rnd() * BOARD_W, rnd() * BOARD_H, 120 + rnd() * 200, 3 + rnd() * 5);
+  }
 
   // Judul
   ctx.fillStyle = color || "#2f6fde";

@@ -14,6 +14,17 @@ tanpa proses build, sehingga bisa langsung di-deploy ke GitHub Pages.
 - Guru virtual "berbicara" lewat balon teks; suara (text-to-speech bahasa Indonesia) bisa diaktifkan.
 - Progres dan identitas disimpan di browser pengunjung (localStorage).
 
+## Ruang data center (Cloud Computing)
+
+Mata kuliah dengan `room: "datacenter"` di `js/courses.js` memakai ruang data center 3D (`js/datacenter.js`):
+
+- **Rak compute** (biru), **rak storage** (hijau), **rak jaringan inti** (oranye: spine + router/firewall border),
+  **rak controller** (ungu: control plane, mis. OpenStack/Kubernetes), dan **pendingin CRAC**.
+- Setiap rak punya switch Top-of-Rack di atasnya; bola cahaya di rak kabel menggambarkan lalu lintas data
+  (biru = data ke spine, ungu = perintah dari controller, kuning = alur membuat VM).
+- Kolom `rack` pada tiap materi menentukan rak yang disorot dan dibuka. Rak materi yang belum terbuka tampil gelap dan terkunci.
+- Klik rak untuk melihat penjelasannya (teks diatur di `racks` pada data mata kuliah).
+
 ## Mengubah isi
 
 - **Mata kuliah & materi**: `js/courses.js`. Salin satu objek kursus untuk menambah kelas baru.
