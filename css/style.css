@@ -444,3 +444,9 @@ dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top
 .cx-pick-list li.on { background: #0891b2; color: #fff; }
 .cx-actions .cx-pick { display: inline-block; vertical-align: middle; margin-right: 6px; }
 .cx-actions .cx-pick-list { position: static; margin-top: 4px; }
+
+/* Warna isian selalu jelas, walau penampil/browser memakai mode gelap */
+html, body, dialog { color-scheme: light !important; }
+input, select, textarea { color: #0f172a !important; -webkit-text-fill-color: #0f172a; caret-color: #0f172a; background-color: #fff; }
+input::placeholder, textarea::placeholder { color: #94a3b8 !important; -webkit-text-fill-color: #94a3b8; opacity: 1; }
+.cx-term input { color: #e2e8f0 !important; -webkit-text-fill-color: #e2e8f0; caret-color: #e2e8f0; background-color: transparent; }
