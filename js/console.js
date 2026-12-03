@@ -87,7 +87,8 @@ export function createConsole(dialog, cloud, { getSteps, onClose, onOpenRack } =
       const v = memo[el.dataset.k];
       if (v === undefined) return;
       if (el.type === "checkbox") el.checked = v;
-      else if (el.tagName !== "SELECT" || [...el.options].some((o) => o.value === v)) el.value = v;
+      else if (el.type !== "hidden") el.value = v;
+      else { const w = el.closest(".cx-pick"); if (w && w.querySelector(`li[data-v="${CSS.escape(v)}"]`)) { el.value = v; w._sync(); } }
     });
   }
   const val = (k) => pageEl.querySelector(`[data-k="${k}"]`)?.value ?? "";
@@ -101,7 +102,33 @@ export function createConsole(dialog, cloud, { getSteps, onClose, onOpenRack } =
     const b = t.closest(".cx-row")?.querySelector("button.cx-btn");
     if (b) { e.preventDefault(); b.click(); }
   });
-  const select = (k, options, attrs = {}) => h("select", { "data-k": k, ...attrs }, options);
+  // Pilihan buatan sendiri (bukan <select> bawaan browser): daftar pilihan tampil di
+  // dalam halaman, sehingga tetap terlihat di semua perangkat dan penampil.
+  const select = (k, options) => {
+    const opts = options.flat().filter(Boolean).map((o) => ({ value: o.value, label: o.textContent, sel: o.selected }));
+    const first = opts.find((o) => o.sel) || opts[0];
+    const hidden = h("input", { type: "hidden", "data-k": k, value: first ? first.value : "" });
+    const label = h("span", { class: "cx-pick-label" });
+    const list = h("ul", { class: "cx-pick-list", role: "listbox", hidden: true });
+    const wrap = h("div", { class: "cx-pick" });
+    const sync = () => {
+      const cur = opts.find((o) => o.value === hidden.value) || first;
+      label.textContent = cur ? cur.label : "(belum ada pilihan)";
+      list.querySelectorAll("li").forEach((li) => li.classList.toggle("on", li.dataset.v === hidden.value));
+    };
+    const toggle = h("button", { type: "button", class: "cx-pick-btn", "aria-haspopup": "listbox", disabled: !opts.length, onclick: () => {
+      const open = list.hidden;
+      dialog.querySelectorAll(".cx-pick-list").forEach((l) => (l.hidden = true));
+      list.hidden = !open;
+    } }, label, h("span", { class: "cx-pick-caret" }, "▾"));
+    for (const o of opts)
+      list.append(h("li", { role: "option", "data-v": o.value, onclick: () => { hidden.value = o.value; memo[k] = o.value; list.hidden = true; sync(); } }, o.label));
+    wrap._sync = sync;
+    wrap.append(hidden, toggle, list);
+    sync();
+    return wrap;
+  };
+  dialog.addEventListener("click", (e) => { if (!e.target.closest(".cx-pick")) dialog.querySelectorAll(".cx-pick-list").forEach((l) => (l.hidden = true)); });
   const btn = (text, onclick, cls = "cx-btn") => h("button", { class: cls, onclick }, text);
   const card = (title, ...kids) => h("section", { class: "cx-card" }, title ? h("h3", {}, title) : null, ...kids);
   const table = (heads, rows) => h("div", { class: "cx-tablewrap" }, h("table", { class: "cx-table" }, h("thead", {}, h("tr", {}, heads.map((x) => h("th", {}, x)))), h("tbody", {}, rows.length ? rows : h("tr", {}, h("td", { colspan: heads.length, class: "cx-empty" }, "Belum ada.")))));

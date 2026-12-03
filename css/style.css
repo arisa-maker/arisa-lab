@@ -431,3 +431,16 @@ dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top
   .rv-top, .rv-tabs, .rv-status { padding-left: 10px; padding-right: 10px; }
   .rv-legend { display: none; }
 }
+
+/* Pilihan (pengganti <select>) di konsol laptop */
+.cx-pick { position: relative; min-width: 160px; max-width: 100%; }
+.cx-pick-btn { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; font: inherit; font-weight: 400; text-align: left; padding: 7px 9px; border: 1px solid #cbd3df; border-radius: 8px; background: #fff; color: #0f172a; cursor: pointer; }
+.cx-pick-btn:disabled { color: #94a3b8; cursor: not-allowed; }
+.cx-pick-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cx-pick-caret { color: #0891b2; }
+.cx-pick-list { position: absolute; z-index: 20; left: 0; top: calc(100% + 4px); min-width: 100%; max-width: min(420px, 80vw); max-height: 240px; overflow-y: auto; margin: 0; padding: 4px; list-style: none; background: #fff; border: 1px solid #cbd3df; border-radius: 10px; box-shadow: 0 10px 24px rgba(15,23,42,.18); }
+.cx-pick-list li { padding: 8px 10px; border-radius: 6px; cursor: pointer; color: #0f172a; font-size: .9rem; }
+.cx-pick-list li:hover { background: #e6f4f8; }
+.cx-pick-list li.on { background: #0891b2; color: #fff; }
+.cx-actions .cx-pick { display: inline-block; vertical-align: middle; margin-right: 6px; }
+.cx-actions .cx-pick-list { position: static; margin-top: 4px; }
