@@ -220,100 +220,125 @@ export function createBuilding(container, courses, { onNearDoor, onNearSpot, onE
   lintel.position.set(0, WALL_H - 0.92, zCorr);
   scene.add(lintel);
 
-  // ---------- Resepsionis (gaya beton + kayu, plafon bilah hitam) ----------
+  // ---------- Resepsionis (meja putih + kayu, dinding kayu, plafon bilah kayu) ----------
   const woodTex = canvasTexture(512, 512, (ctx, w, h) => {
-    ctx.fillStyle = "#b9824f";
+    ctx.fillStyle = "#8a6247";
     ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 140; i++) {
+    for (let i = 0; i < 220; i++) {
       const y = Math.random() * h;
-      ctx.strokeStyle = `rgba(${90 + Math.random() * 40},${50 + Math.random() * 25},20,${0.12 + Math.random() * 0.18})`;
-      ctx.lineWidth = 1 + Math.random() * 3;
+      ctx.strokeStyle = `rgba(${60 + Math.random() * 40},${36 + Math.random() * 20},20,${0.1 + Math.random() * 0.2})`;
+      ctx.lineWidth = 1 + Math.random() * 2.5;
       ctx.beginPath();
       ctx.moveTo(0, y);
-      for (let x = 0; x <= w; x += 32) ctx.lineTo(x, y + Math.sin(x / 70 + i) * 4);
+      for (let x = 0; x <= w; x += 32) ctx.lineTo(x, y + Math.sin(x / 90 + i) * 2);
       ctx.stroke();
     }
   });
-  const concreteTex = canvasTexture(256, 256, (ctx, w, h) => {
-    ctx.fillStyle = "#b9bcbf";
+  const panelTex = canvasTexture(512, 512, (ctx, w, h) => {
+    ctx.drawImage(woodTex.image, 0, 0);
+    ctx.strokeStyle = "rgba(40,24,14,.55)";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(0, 0, w, h);
+    ctx.beginPath(); ctx.moveTo(0, h * 0.5); ctx.lineTo(w * 0.6, h * 0.5); ctx.stroke();
+  });
+  panelTex.wrapS = panelTex.wrapT = THREE.RepeatWrapping;
+  const woodMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.5 });
+  const whiteMat = mat(0xf8f8f6, { roughness: 0.35 });
+  const blackMat = mat(0x111111, { roughness: 0.6 });
+  const metalMat = mat(0x3a3530, { metalness: 0.9, roughness: 0.25 });
+
+  // Lantai lobi: teraso krem mengilap
+  const terrazzo = canvasTexture(512, 512, (ctx, w, h) => {
+    ctx.fillStyle = "#d8ccb6";
     ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 2600; i++) {
-      const v = 150 + Math.random() * 60;
-      ctx.fillStyle = `rgba(${v},${v},${v + 4},0.35)`;
-      ctx.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+    for (let i = 0; i < 3500; i++) {
+      const v = Math.random();
+      ctx.fillStyle = v < 0.35 ? "rgba(150,122,92,.35)" : v < 0.8 ? "rgba(245,238,222,.55)" : "rgba(110,98,86,.3)";
+      const s = 1 + Math.random() * 2.5;
+      ctx.fillRect(Math.random() * w, Math.random() * h, s, s);
     }
   });
-  const woodMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.55 });
-  const concMat = new THREE.MeshStandardMaterial({ map: concreteTex, roughness: 0.9 });
-  const blackMat = mat(0x111111, { roughness: 0.6 });
+  terrazzo.wrapS = terrazzo.wrapT = THREE.RepeatWrapping;
+  terrazzo.repeat.set(4, 4);
+  const lobbyFloor = new THREE.Mesh(new THREE.PlaneGeometry(LOBBY_W * 2, zBack - zCorr), new THREE.MeshStandardMaterial({ map: terrazzo, roughness: 0.18, metalness: 0.12 }));
+  lobbyFloor.rotation.x = -Math.PI / 2;
+  lobbyFloor.position.set(0, 0.003, (zBack + zCorr) / 2);
+  lobbyFloor.receiveShadow = true;
+  scene.add(lobbyFloor);
 
-  // Dinding kiri lobi: panel beton + panel kayu tinggi dengan papan arah
+  // Plafon bilah kayu di seluruh lobi, dengan lampu sorot kecil di sela bilah
+  const ceilDark = new THREE.Mesh(new THREE.PlaneGeometry(LOBBY_W * 2, zBack - zCorr), mat(0x2a221c));
+  ceilDark.rotation.x = Math.PI / 2;
+  ceilDark.position.set(0, WALL_H - 0.03, (zBack + zCorr) / 2);
+  scene.add(ceilDark);
+  const slatLen = zBack - zCorr - 0.5;
+  const slatCount = Math.floor((LOBBY_W * 2 - 0.2) / 0.24);
+  const slats = new THREE.InstancedMesh(new THREE.BoxGeometry(0.11, 0.16, slatLen), new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.55, color: 0xc89a72 }), slatCount);
+  const tmp = new THREE.Object3D();
+  for (let i = 0; i < slatCount; i++) {
+    tmp.position.set(-LOBBY_W + 0.2 + i * 0.24, WALL_H - 0.12, zCorr + 0.5 + slatLen / 2);
+    tmp.updateMatrix();
+    slats.setMatrixAt(i, tmp.matrix);
+  }
+  scene.add(slats);
+  const spotMat = new THREE.MeshBasicMaterial({ color: 0xfff3d6 });
+  for (let x = -LOBBY_W + 1.4; x < LOBBY_W - 1; x += 2.4) {
+    for (let z = zCorr + 1.5; z < zBack - 0.5; z += 2.2) {
+      const sp = new THREE.Mesh(new THREE.CircleGeometry(0.045, 12), spotMat);
+      sp.rotation.x = Math.PI / 2;
+      sp.position.set(x - 0.12, WALL_H - 0.205, z);
+      scene.add(sp);
+    }
+  }
+
+  // Dinding panel kayu di belakang meja, dengan lampu garis
   const RZ = zStart - 2.4; // pusat area resepsionis (sepanjang z)
-  const concWall = new THREE.Mesh(new THREE.PlaneGeometry(2.2, WALL_H), concMat);
-  concWall.position.set(-LOBBY_W + 0.01, WALL_H / 2, RZ - 2.2);
-  concWall.rotation.y = Math.PI / 2;
-  scene.add(concWall);
-  const woodWall = new THREE.Mesh(new THREE.PlaneGeometry(2.6, WALL_H), woodMat);
-  woodWall.position.set(-LOBBY_W + 0.01, WALL_H / 2, RZ + 0.2);
+  const woodWall = new THREE.Mesh(new THREE.PlaneGeometry(4.2, WALL_H), new THREE.MeshStandardMaterial({ map: panelTex, roughness: 0.6, color: 0xb08c74 }));
+  panelTex.repeat.set(3, 3);
+  woodWall.position.set(-LOBBY_W + 0.01, WALL_H / 2, RZ - 0.1);
   woodWall.rotation.y = Math.PI / 2;
   scene.add(woodWall);
-  const signTex = (text, arrow) => canvasTexture(128, 512, (ctx, w, h) => {
-    ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = "#1f1a17";
-    ctx.save();
-    ctx.translate(w / 2 + 14, h - 20);
-    ctx.rotate(-Math.PI / 2);
-    ctx.font = "bold 58px system-ui, sans-serif";
-    ctx.fillText(text, 0, 0);
-    ctx.restore();
-    ctx.beginPath();
-    if (arrow === "up") { ctx.moveTo(w / 2 - 22, 60); ctx.lineTo(w / 2 + 22, 60); ctx.lineTo(w / 2, 20); }
-    else { ctx.moveTo(w / 2 - 22, 20); ctx.lineTo(w / 2 + 22, 20); ctx.lineTo(w / 2, 60); }
-    ctx.fill();
-  });
-  const wallSign = (text, arrow, z, tex = signTex(text, arrow)) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 1.2), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
-    m.position.set(-LOBBY_W + 0.03, 2.25, z);
-    m.rotation.y = Math.PI / 2;
-    scene.add(m);
-  };
-  wallSign("divisi", "up", RZ - 0.6); // panah ke arah lorong
-  wallSign("lift", "down", RZ + 1.0);
+  const ledMat = new THREE.MeshBasicMaterial({ color: 0xfff1d0 });
+  for (const [y, z, l] of [[1.55, RZ + 1.0, 1.1], [1.85, RZ - 1.2, 0.8]]) {
+    const led = box(0.03, 0.03, l, ledMat);
+    led.position.set(-LOBBY_W + 0.04, y, z);
+    scene.add(led);
+  }
 
-  // Meja: blok beton tinggi + blok kayu berlogo di atas alas hitam
+  // Meja: blok kayu rendah, blok putih tinggi berlogo, blok kayu kanan
   const recep = new THREE.Group();
   recep.position.set(-LOBBY_W + 2.1, 0, RZ);
   recep.rotation.y = Math.PI / 2; // muka meja menghadap ke tengah lobi (+x)
   scene.add(recep);
-  const plinth = box(3.0, 0.1, 0.62, blackMat);
-  plinth.position.set(0, 0.05, -0.02);
-  recep.add(plinth);
-  const conc = box(1.45, 1.18, 0.7, concMat);
-  conc.position.set(-0.8, 0.69, 0);
-  recep.add(conc);
-  const concTop = box(1.45, 0.1, 0.35, concMat); // bibir meja tinggi
-  concTop.position.set(-0.8, 1.32, 0.18);
-  recep.add(concTop);
-  const wood = box(1.55, 1.0, 0.78, woodMat);
-  wood.position.set(0.72, 0.6, 0.04);
-  recep.add(wood);
-  const logoMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.5), new THREE.MeshBasicMaterial({
+  const woodL = box(1.1, 0.95, 0.75, woodMat);
+  woodL.position.set(-1.3, 0.475, -0.08);
+  recep.add(woodL);
+  const white = box(1.6, 1.12, 0.8, whiteMat);
+  white.position.set(0, 0.62, 0.05);
+  recep.add(white);
+  const whiteTop = box(1.64, 0.04, 0.84, whiteMat);
+  whiteTop.position.set(0, 1.2, 0.05);
+  recep.add(whiteTop);
+  const woodR = box(0.9, 0.8, 0.75, woodMat);
+  woodR.position.set(1.25, 0.4, -0.08);
+  recep.add(woodR);
+  const logoMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.42), new THREE.MeshBasicMaterial({
     transparent: true,
-    map: canvasTexture(300, 200, (ctx, w, h) => {
+    map: canvasTexture(300, 180, (ctx, w, h) => {
       ctx.clearRect(0, 0, w, h);
-      ctx.strokeStyle = ctx.fillStyle = "#2a1c12";
-      ctx.lineWidth = 7;
-      ctx.beginPath(); ctx.arc(w / 2, 52, 38, 0, 7); ctx.stroke();
-      ctx.font = "bold 44px system-ui, sans-serif";
+      ctx.strokeStyle = ctx.fillStyle = "#8a6247";
+      ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.arc(w / 2, 50, 36, 0, 7); ctx.stroke();
+      ctx.font = "bold 40px system-ui, sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText("VL", w / 2, 68);
-      ctx.font = "bold 46px system-ui, sans-serif";
-      ctx.fillText("Virtual Lab", w / 2, 160);
+      ctx.fillText("VL", w / 2, 64);
+      ctx.font = "600 40px system-ui, sans-serif";
+      ctx.fillText("Virtual Lab", w / 2, 150);
     }),
   }));
-  logoMesh.position.set(0.72, 0.62, 0.435);
+  logoMesh.position.set(0, 0.68, 0.455);
   recep.add(logoMesh);
-  // Papan kecil kontak dosen di atas meja kayu
+  // Papan kecil kontak dosen di atas blok kayu kiri
   const contactPlate = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.2), new THREE.MeshBasicMaterial({
     map: canvasTexture(420, 136, (ctx, w, h) => {
       ctx.fillStyle = "#111827"; ctx.fillRect(0, 0, w, h);
@@ -321,25 +346,36 @@ export function createBuilding(container, courses, { onNearDoor, onNearSpot, onE
       ctx.fillStyle = "#fff"; ctx.font = "26px system-ui, sans-serif"; ctx.fillText("Bu Arisa · arisa@jgu.ac.id", 16, 98);
     }),
   }));
-  contactPlate.position.set(0.72, 1.18, 0.2);
+  contactPlate.position.set(-1.3, 1.1, 0.12);
   contactPlate.rotation.x = -0.5;
   recep.add(contactPlate);
   const plateStand = box(0.6, 0.12, 0.08, blackMat);
-  plateStand.position.set(0.72, 1.12, 0.17);
+  plateStand.position.set(-1.3, 1.0, 0.09);
   recep.add(plateStand);
-  // Dua monitor di atas meja beton
-  for (const mx of [-1.15, -0.5]) {
-    const mon = box(0.5, 0.32, 0.03, blackMat);
-    mon.position.set(mx, 1.52, -0.22);
-    mon.rotation.y = Math.PI;
-    recep.add(mon);
-    const st = box(0.05, 0.2, 0.05, blackMat);
-    st.position.set(mx, 1.32, -0.22);
-    recep.add(st);
+  // Monitor (punggung perak menghadap tamu) dan lampu meja di blok kanan
+  const monBack = box(0.6, 0.4, 0.03, mat(0xdfe2e6, { metalness: 0.6, roughness: 0.3 }));
+  monBack.position.set(-0.3, 1.55, -0.15);
+  recep.add(monBack);
+  const monScreen = box(0.56, 0.36, 0.01, blackMat);
+  monScreen.position.set(-0.3, 1.55, -0.17);
+  recep.add(monScreen);
+  const monStand = box(0.06, 0.2, 0.12, mat(0xdfe2e6, { metalness: 0.6 }));
+  monStand.position.set(-0.3, 1.3, -0.15);
+  recep.add(monStand);
+  const lampBar = box(0.36, 0.02, 0.02, whiteMat);
+  lampBar.position.set(1.25, 1.12, -0.1);
+  recep.add(lampBar);
+  for (const lx of [1.1, 1.4]) {
+    const leg = box(0.015, 0.32, 0.015, whiteMat);
+    leg.position.set(lx, 0.96, -0.1);
+    recep.add(leg);
   }
   const chairR = box(0.5, 0.5, 0.5, blackMat);
   chairR.position.set(-0.6, 0.25, -0.9);
   recep.add(chairR);
+  const chairBack = box(0.5, 0.6, 0.08, blackMat);
+  chairBack.position.set(-0.6, 0.8, -1.12);
+  recep.add(chairBack);
   const receptionist = makeCharacter({ skin: SKIN[1], shirt: 0x0f766e, hair: HIJAB[3], hijab: true, scale: 1 });
   receptionist.position.set(0.2, 0, -0.85);
   recep.add(receptionist);
@@ -347,30 +383,27 @@ export function createBuilding(container, courses, { onNearDoor, onNearSpot, onE
   recepTag.position.set(0.2, 2.25, -0.85);
   recepTag.scale.multiplyScalar(0.8);
   recep.add(recepTag);
-  // Plafon bilah hitam + lampu gantung di atas meja
-  for (let k = 0; k < 9; k++) {
-    const slat = box(3.6, 0.32, 0.07, blackMat);
-    slat.castShadow = false;
-    slat.position.set(-LOBBY_W + 1.8, WALL_H - 0.18, RZ - 2.0 + k * 0.45);
-    slat.geometry = new THREE.BoxGeometry(3.4, 0.32, 0.07);
-    scene.add(slat);
-  }
-  for (const dz of [-0.9, 0, 0.9]) {
-    const cord = box(0.01, 0.9, 0.01, blackMat);
-    cord.position.set(-LOBBY_W + 2.1, WALL_H - 0.6, RZ + dz);
+  // Enam lampu gantung geometris di atas meja
+  for (let k = 0; k < 6; k++) {
+    const z = RZ - 1.5 + k * 0.6;
+    const len = 1.1 + (k % 2) * 0.15;
+    const cord = box(0.008, len, 0.008, blackMat);
+    cord.castShadow = false;
+    cord.position.set(-LOBBY_W + 1.5, WALL_H - 0.2 - len / 2, z);
     scene.add(cord);
-    const pend = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.4, 16), blackMat);
-    pend.position.set(-LOBBY_W + 2.1, WALL_H - 1.2, RZ + dz);
-    scene.add(pend);
-    const bulb = new THREE.Mesh(new THREE.CircleGeometry(0.05, 16), new THREE.MeshBasicMaterial({ color: 0xffe2a8 }));
-    bulb.rotation.x = Math.PI / 2;
-    bulb.position.set(-LOBBY_W + 2.1, WALL_H - 1.405, RZ + dz);
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.15, 0), metalMat);
+    gem.scale.set(1, 0.8, 1);
+    gem.rotation.y = k * 0.5;
+    gem.position.set(-LOBBY_W + 1.5, WALL_H - 0.2 - len - 0.1, z);
+    scene.add(gem);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffe2a8 }));
+    bulb.position.set(-LOBBY_W + 1.5, WALL_H - 0.2 - len - 0.2, z);
     scene.add(bulb);
   }
   const warm = new THREE.PointLight(0xffd8a0, 6, 5, 1.6);
   warm.position.set(-LOBBY_W + 2.6, WALL_H - 1.5, RZ);
   scene.add(warm);
-  const recepParts = [conc, concTop, wood, logoMesh, contactPlate, receptionist];
+  const recepParts = [woodL, white, woodR, logoMesh, contactPlate, receptionist];
   const RECEP_FRONT = new THREE.Vector3(-LOBBY_W + 3.25, 0, RZ + 0.7);
 
   // ---------- Lift (dinding kanan lobi) ----------
@@ -446,37 +479,90 @@ export function createBuilding(container, courses, { onNearDoor, onNearSpot, onE
   dirBoard.rotation.y = -Math.PI / 2;
   scene.add(dirBoard);
 
-  // Dekorasi: tanaman dan sofa tamu
+  // Dekorasi: tanaman daun lebar dalam pot kayu, TV dinding, kursi tunggu
   function plant(x, z, s = 1) {
     const g = new THREE.Group();
-    const pot = box(0.42, 0.5, 0.42, mat(0x334155));
-    pot.position.y = 0.25;
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.22, 0.42, 20), new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.6, color: 0xd6a578 }));
+    pot.position.y = 0.21;
+    pot.castShadow = true;
     g.add(pot);
-    for (const [dx, dy, r] of [[0, 0.85, 0.36], [0.16, 1.15, 0.26], [-0.14, 1.08, 0.25]]) {
-      const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 0), mat(0x3e8e57, { flatShading: true }));
-      leaf.position.set(dx, dy, 0);
+    const leafMat = mat(0x2f6b3a, { side: THREE.DoubleSide });
+    const stemMat = mat(0x4d7c3a);
+    const leafGeo = new THREE.SphereGeometry(1, 12, 8);
+    for (let i = 0; i < 9; i++) {
+      const pivot = new THREE.Group();
+      pivot.position.y = 0.4;
+      pivot.rotation.y = i * 2.4;
+      pivot.rotation.z = 0.12 + (i % 3) * 0.14;
+      const L = 0.7 + ((i * 37) % 7) * 0.12;
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.018, L, 6), stemMat);
+      stem.position.y = L / 2;
+      pivot.add(stem);
+      const leaf = new THREE.Mesh(leafGeo, leafMat);
+      leaf.scale.set(0.13, 0.36, 0.02);
+      leaf.position.set(0, L + 0.3, 0);
+      leaf.rotation.x = 0.25;
       leaf.castShadow = true;
-      g.add(leaf);
+      pivot.add(leaf);
+      g.add(pivot);
     }
     g.position.set(x, 0, z);
     g.scale.setScalar(s);
     scene.add(g);
   }
-  function sofa(x, z, rot) {
+  function waitChair(x, z, rot) {
     const g = new THREE.Group();
-    const seat = box(1.8, 0.42, 0.8, mat(0x475569));
-    seat.position.y = 0.21;
+    const shell = mat(0xc9ccd1, { roughness: 0.9 });
+    const seat = box(0.56, 0.08, 0.5, shell);
+    seat.position.y = 0.46;
     g.add(seat);
-    const back = box(1.8, 0.5, 0.18, mat(0x475569));
-    back.position.set(0, 0.62, -0.31);
+    const back = box(0.56, 0.42, 0.06, shell);
+    back.position.set(0, 0.7, -0.24);
+    back.rotation.x = -0.15;
     g.add(back);
+    for (const sx of [-1, 1]) {
+      const arm = box(0.05, 0.05, 0.42, mat(0x2b2f36));
+      arm.position.set(sx * 0.28, 0.66, -0.02);
+      g.add(arm);
+      for (const sz of [-1, 1]) {
+        const leg = box(0.025, 0.44, 0.025, mat(0xb8bec6, { metalness: 0.8, roughness: 0.3 }));
+        leg.position.set(sx * 0.24, 0.22, sz * 0.2);
+        g.add(leg);
+      }
+    }
     g.position.set(x, 0, z);
     g.rotation.y = rot;
     scene.add(g);
   }
-  sofa(-LOBBY_W + 0.6, zStart + 1.5, Math.PI / 2);
-  plant(LOBBY_W - 0.5, zStart + 2.9);
-  plant(-LOBBY_W + 0.5, zStart + 2.9);
+  // TV di dinding kiri, di atas deretan kursi tunggu
+  const TVZ = zStart + 1.9;
+  const tvFrame = box(0.06, 0.86, 1.5, blackMat);
+  tvFrame.position.set(-LOBBY_W + 0.04, 1.95, TVZ);
+  scene.add(tvFrame);
+  const tvScreen = new THREE.Mesh(new THREE.PlaneGeometry(1.42, 0.8), new THREE.MeshBasicMaterial({
+    map: canvasTexture(568, 320, (ctx, w, h) => {
+      const g = ctx.createLinearGradient(0, 0, w, h);
+      g.addColorStop(0, "#0f172a"); g.addColorStop(1, "#1e3a5f");
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = "#38bdf8"; ctx.fillRect(32, 40, 70, 6);
+      ctx.fillStyle = "#fff"; ctx.font = "bold 40px system-ui, sans-serif";
+      ctx.fillText("Selamat datang", 32, 100);
+      ctx.font = "26px system-ui, sans-serif"; ctx.fillStyle = "#cbd5e1";
+      ctx.fillText("Pilih divisi di lorong untuk mulai belajar.", 32, 146);
+      ctx.fillStyle = "#fbbf24"; ctx.font = "bold 24px system-ui, sans-serif";
+      ctx.fillText("Konsultasi dengan Bu Arisa", 32, 214);
+      ctx.fillStyle = "#e2e8f0"; ctx.font = "22px system-ui, sans-serif";
+      ctx.fillText("Senin–Jumat 09.00–17.00 · tanya resepsionis", 32, 250);
+    }),
+  }));
+  tvScreen.position.set(-LOBBY_W + 0.08, 1.95, TVZ);
+  tvScreen.rotation.y = Math.PI / 2;
+  scene.add(tvScreen);
+  for (const dz of [-0.7, 0, 0.7]) waitChair(-LOBBY_W + 0.6, TVZ + dz, Math.PI / 2);
+  plant(-LOBBY_W + 0.55, RZ - 2.6, 1.15);
+  plant(-LOBBY_W + 0.6, RZ + 2.4, 1.1);
+  plant(-LOBBY_W + 0.55, zBack - 0.5, 1.0);
+  plant(LOBBY_W - 0.5, zBack - 0.5, 1.0);
   plant(-HALF_W - 0.5, zCorr + 0.5, 0.9);
   plant(HALF_W + 0.5, zCorr + 0.5, 0.9);
 
