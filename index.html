@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Virtual Lab</title>
-  <meta name="description" content="Virtual lab mata kuliah dengan gedung dan ruang lab 3D, guru dan mahasiswa virtual." />
+  <meta name="description" content="Virtual lab mata kuliah dalam kantor TI 3D, setiap mata kuliah satu divisi, guru dan mahasiswa virtual." />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧪</text></svg>" />
   <link rel="stylesheet" href="css/style.css" />
 </head>
@@ -23,11 +23,11 @@
   <main id="home">
     <div id="building" class="building"></div>
     <div class="welcome">
-      <h1>Gedung Virtual Lab</h1>
-      <p>Panah kiri/kanan atau seret layar untuk memutar badan, panah atas untuk maju. Bisa juga klik lantai atau langsung klik pintu kelas.</p>
+      <h1>Kantor Virtual Lab</h1>
+      <p>Setiap mata kuliah adalah satu divisi kantor. Panah kiri/kanan atau seret layar untuk memutar badan, panah atas untuk maju. Bisa juga klik lantai atau langsung klik pintu kaca divisi.</p>
     </div>
     <details class="directory" id="directory">
-      <summary>Daftar ruang kelas</summary>
+      <summary>Direktori divisi</summary>
       <ul id="course-list"></ul>
     </details>
     <div class="pad" aria-label="Kontrol gerak">
@@ -46,7 +46,7 @@
 
   <main id="lab" hidden>
     <div class="lab-head">
-      <a href="#beranda" class="back">← Kembali ke lorong</a>
+      <a href="#beranda" class="back">← Kembali ke kantor</a>
       <h1 id="lab-title"></h1>
       <nav id="session-tabs" class="session-tabs" hidden>
         <a id="tab-materi" href="#">📘 Materi</a>

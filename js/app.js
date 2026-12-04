@@ -2,7 +2,7 @@ import { COURSES } from "./courses.js";
 import { CONFIG } from "./config.js";
 import { createClassroom } from "./scene.js";
 import { createDataCenter, RACK_TYPES } from "./datacenter.js";
-import { createBuilding } from "./building.js";
+import { createBuilding, divisionOf } from "./building.js";
 import { joinClass } from "./presence.js";
 import { speakIndonesian, indonesianVoice, installHint } from "./voice.js";
 import { createCloud } from "./cloudsim.js";
@@ -149,7 +149,7 @@ function showDoorCard(c) {
   if (!c) { card.hidden = true; return; }
   card.hidden = false;
   card.style.setProperty("--accent", c.color);
-  $("#door-code").textContent = `${c.code} · ${c.teacher}`;
+  $("#door-code").textContent = `${divisionOf(c).division} · ${c.code} · ${c.teacher}`;
   $("#door-title").textContent = c.title;
   const done = store.get(`vl-progress-${c.id}`, 0);
   $("#door-desc").textContent = c.comingSoon
@@ -183,9 +183,9 @@ function renderHome() {
     for (const c of COURSES) {
       const li = document.createElement("li");
       const b = document.createElement("button");
-      b.innerHTML = `<i style="background:${c.color}"></i><span></span><small></small>`;
-      b.querySelector("span").textContent = c.title;
-      b.querySelector("small").textContent = c.comingSoon ? "Segera" : `${c.modules.length} materi`;
+      b.innerHTML = `<i style="background:${c.color}"></i><span><b></b><small></small></span>`;
+      b.querySelector("b").textContent = c.title;
+      b.querySelector("small").textContent = `${divisionOf(c).division} · ${c.comingSoon ? "segera" : `${c.modules.length} materi`}`;
       b.addEventListener("click", () => { building.walkToCourse(c.id); $("#directory").open = false; });
       li.appendChild(b);
       ul.appendChild(li);
@@ -331,7 +331,7 @@ function setupRoomTexts(course) {
     ? "Baca materinya di layar depan ruang data center. Klik rak untuk melihat isinya, lalu jawab pertanyaan berikut."
     : "Baca materinya di papan tulis, lalu jawab pertanyaan berikut.";
   $("#board-zoom-btn").textContent = dc ? "🔍 Perbesar layar" : "🔍 Perbesar papan";
-  $(".back").textContent = "← Kembali ke lorong";
+  $(".back").textContent = "← Kembali ke kantor";
   syncViewButtons();
 }
 
