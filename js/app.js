@@ -43,7 +43,7 @@ function setUser(u) { u ? store.set("vl-user", u) : store.del("vl-user"); onUser
 function renderUserChip() {
   const u = getUser();
   $("#user-chip").hidden = !u;
-  $("#login").hidden = !!u;
+  $("#login").hidden = true; // identitas diisi di gerbang masuk lobi
   if (u) $("#user-chip .name").textContent = u.name;
 }
 $("#logout").addEventListener("click", () => setUser(null));
@@ -147,6 +147,7 @@ let lastCourse = null;
 function showDoorCard(c) {
   const card = $("#door-card");
   if (!c) { card.hidden = true; return; }
+  currentSpot = null;
   resetDoorExtras();
   card.hidden = false;
   card.style.setProperty("--accent", c.color);
@@ -170,12 +171,29 @@ function resetDoorExtras() {
 }
 
 // Kartu untuk meja resepsionis (kontak dosen) dan lift.
+let currentSpot = null;
 function showSpotCard(id) {
+  currentSpot = id;
   const card = $("#door-card");
   if (!id) { card.hidden = true; resetDoorExtras(); return; }
   resetDoorExtras();
   card.hidden = false;
   const k = CONFIG.contact;
+  if (id === "gate") {
+    const u = getUser();
+    card.style.setProperty("--accent", "#0ea5e9");
+    $("#door-code").textContent = "Gerbang masuk · Lobi";
+    $("#door-title").textContent = u ? `Selamat datang, ${u.name}` : "Kenalan dulu, ya";
+    $("#door-desc").textContent = u
+      ? "Gerbang sudah terbuka. Silakan masuk dan pilih divisi di lorong."
+      : "Isi nama dan email (atau masuk dengan Google) untuk membuka gerbang. Tidak ada absensi.";
+    const b = $("#door-enter");
+    b.hidden = !!u;
+    b.disabled = false;
+    b.textContent = "🔐 Isi identitas & masuk";
+    b.onclick = () => askIdentity();
+    return;
+  }
   if (id === "reception") {
     card.style.setProperty("--accent", "#b07a45");
     $("#door-code").textContent = "Resepsionis · Lobi";
@@ -215,6 +233,12 @@ function renderHome() {
     building = createBuilding($("#building"), COURSES, {
       onNearDoor: showDoorCard,
       onNearSpot: showSpotCard,
+      gateOpen: !!getUser(),
+      onZoom: (src) => {
+        $("#board-zoom-img").src = src;
+        $("#board-zoom-page").textContent = "Direktori divisi";
+        $("#board-zoom").showModal();
+      },
       onEnter: (c) => (location.hash = `kelas-${c.id}`),
     });
     for (const b of document.querySelectorAll(".pad button")) {
@@ -356,6 +380,8 @@ $("#chat-form").addEventListener("submit", (e) => {
 function onUserChanged() {
   renderUserChip();
   const u = getUser();
+  building?.setGateOpen(!!u);
+  if (currentSpot === "gate") showSpotCard("gate");
   if (!u) leavePresence();
   else if (presence) presence.setProfile({ name: u.name, intro: u.intro, look: lookId });
   const course = COURSES.find((c) => c.id === presenceCourse) || currentCourse;
@@ -798,6 +824,11 @@ function route() {
   window.speechSynthesis?.cancel();
   if ($("#console").open) $("#console").close();
   const m = location.hash.match(/^#(kelas|praktikum)-([\w-]+)/);
+  if (m && !getUser()) {
+    toast("Isi nama di gerbang masuk lobi dulu, lalu pilih divisinya.");
+    location.hash = "beranda";
+    return;
+  }
   if (m) renderLab(m[2], m[1] === "praktikum" ? "practice" : "materi");
   else { leavePresence(); currentCourse = null; renderHome(); }
 }

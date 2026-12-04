@@ -10,7 +10,7 @@ const HALF_W = 2.4; // setengah lebar lorong
 const ROOM_W = 6; // lebar ruang divisi (sepanjang lorong)
 const ROOM_D = 4.6; // kedalaman ruang divisi
 const ROOM_GAP = 6.4; // jarak antarruang di satu sisi
-const WALL_H = 3.6;
+const WALL_H = 4.4;
 const LOBBY = 7; // panjang lobi
 
 // Divisi bawaan untuk setiap mata kuliah. Bisa diganti lewat kolom
@@ -88,7 +88,7 @@ function screenTex(kind, seed = 0) {
   return t;
 }
 
-export function createBuilding(container, courses, { onNearDoor, onNearSpot, onEnter } = {}) {
+export function createBuilding(container, courses, { onNearDoor, onNearSpot, onEnter, onZoom, gateOpen: gateOpenInit = false } = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
@@ -100,7 +100,7 @@ export function createBuilding(container, courses, { onNearDoor, onNearSpot, onE
   const zStart = 7; // titik awal avatar (di lobi)
   const zCorr = zStart - LOBBY; // awal lorong
   const zEnd = zCorr - rows * ROOM_GAP - 1.5;
-  const zBack = zStart + 3.5;
+  const zBack = zStart + 9; // lobi + area depan gerbang masuk
   const length = zBack - zEnd;
   const zMid = (zBack + zEnd) / 2;
   const LOBBY_W = HALF_W + 3.2; // lobi lebih lebar dari lorong
@@ -386,7 +386,7 @@ export function createBuilding(container, courses, { onNearDoor, onNearSpot, onE
   // Enam lampu gantung geometris di atas meja
   for (let k = 0; k < 6; k++) {
     const z = RZ - 1.5 + k * 0.6;
-    const len = 1.1 + (k % 2) * 0.15;
+    const len = 1.6 + (k % 2) * 0.15;
     const cord = box(0.008, len, 0.008, blackMat);
     cord.castShadow = false;
     cord.position.set(-LOBBY_W + 1.5, WALL_H - 0.2 - len / 2, z);
@@ -452,12 +452,17 @@ export function createBuilding(container, courses, { onNearDoor, onNearSpot, onE
   const dirBoard = new THREE.Mesh(
     new THREE.PlaneGeometry(2.2, 2.0),
     new THREE.MeshBasicMaterial({
-      map: canvasTexture(640, 580, (ctx, w, h) => {
+      map: canvasTexture(1280, 1160, (ctx) => {
+        ctx.scale(2, 2);
+        const w = 640, h = 580;
         ctx.fillStyle = "#0f172a";
         ctx.fillRect(0, 0, w, h);
         ctx.fillStyle = "#fff";
         ctx.font = "bold 40px system-ui, sans-serif";
         ctx.fillText("DIREKTORI DIVISI", 28, 58);
+        ctx.fillStyle = "#64748b";
+        ctx.font = "18px system-ui, sans-serif";
+        ctx.fillText("🔍 klik untuk perbesar", w - 210, 56);
         ctx.fillStyle = "#38bdf8";
         ctx.fillRect(28, 74, 200, 5);
         courses.forEach((c, i) => {
@@ -478,8 +483,9 @@ export function createBuilding(container, courses, { onNearDoor, onNearSpot, onE
   dirBoard.position.set(LOBBY_W - 0.02, 1.75, zStart - 2.8);
   dirBoard.rotation.y = -Math.PI / 2;
   scene.add(dirBoard);
+  dirBoard.userData.zoom = "directory";
 
-  // Dekorasi: tanaman daun lebar dalam pot kayu, TV dinding, kursi tunggu
+  // Dekorasi: tanaman daun lebar dalam pot kayu, totem layar, kursi tunggu
   function plant(x, z, s = 1) {
     const g = new THREE.Group();
     const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.22, 0.42, 20), new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.6, color: 0xd6a578 }));
@@ -534,37 +540,154 @@ export function createBuilding(container, courses, { onNearDoor, onNearSpot, onE
     g.rotation.y = rot;
     scene.add(g);
   }
-  // TV di dinding kiri, di atas deretan kursi tunggu
+  // Totem layar berdiri (digital signage) di samping kursi tunggu
   const TVZ = zStart + 1.9;
-  const tvFrame = box(0.06, 0.86, 1.5, blackMat);
-  tvFrame.position.set(-LOBBY_W + 0.04, 1.95, TVZ);
-  scene.add(tvFrame);
-  const tvScreen = new THREE.Mesh(new THREE.PlaneGeometry(1.42, 0.8), new THREE.MeshBasicMaterial({
-    map: canvasTexture(568, 320, (ctx, w, h) => {
+  const totem = new THREE.Group();
+  totem.position.set(-LOBBY_W + 0.4, 0, zStart + 0.45);
+  totem.rotation.y = Math.PI / 2; // layar menghadap ke tengah lobi (+x)
+  scene.add(totem);
+  const totemMat = mat(0x3b2a20, { roughness: 0.5 });
+  const tBase = box(0.95, 0.06, 0.4, mat(0x1f2a1f));
+  tBase.position.y = 0.03;
+  totem.add(tBase);
+  const tBody = box(0.82, 2.15, 0.1, totemMat);
+  tBody.position.y = 0.06 + 2.15 / 2;
+  totem.add(tBody);
+  const tScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 1.18), new THREE.MeshBasicMaterial({
+    map: canvasTexture(420, 708, (ctx, w, h) => {
       const g = ctx.createLinearGradient(0, 0, w, h);
-      g.addColorStop(0, "#0f172a"); g.addColorStop(1, "#1e3a5f");
+      g.addColorStop(0, "#5fb4f0"); g.addColorStop(1, "#1e64c8");
       ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = "#38bdf8"; ctx.fillRect(32, 40, 70, 6);
-      ctx.fillStyle = "#fff"; ctx.font = "bold 40px system-ui, sans-serif";
-      ctx.fillText("Selamat datang", 32, 100);
-      ctx.font = "26px system-ui, sans-serif"; ctx.fillStyle = "#cbd5e1";
-      ctx.fillText("Pilih divisi di lorong untuk mulai belajar.", 32, 146);
-      ctx.fillStyle = "#fbbf24"; ctx.font = "bold 24px system-ui, sans-serif";
-      ctx.fillText("Konsultasi dengan Bu Arisa", 32, 214);
-      ctx.fillStyle = "#e2e8f0"; ctx.font = "22px system-ui, sans-serif";
-      ctx.fillText("Senin–Jumat 09.00–17.00 · tanya resepsionis", 32, 250);
+      // heksagon transparan
+      ctx.strokeStyle = "rgba(255,255,255,.45)"; ctx.fillStyle = "rgba(255,255,255,.1)"; ctx.lineWidth = 2;
+      const hex = (cx, cy, r) => { ctx.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 3 * i; ctx.lineTo(cx + r * Math.cos(a), cy + r * Math.sin(a)); } ctx.closePath(); ctx.fill(); ctx.stroke(); };
+      for (const [cx, cy] of [[300, 330], [360, 365], [300, 400], [360, 435], [300, 470], [360, 505], [240, 435], [240, 505], [360, 295], [300, 540]]) hex(cx, cy, 34);
+      // kotak logo
+      ctx.fillStyle = "#fff"; ctx.fillRect(0, 22, w, 86);
+      ctx.strokeStyle = "#2a2a7a"; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.arc(62, 65, 28, 0, 7); ctx.stroke();
+      ctx.fillStyle = "#2a2a7a"; ctx.font = "bold 26px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.fillText("VL", 62, 75);
+      ctx.textAlign = "left"; ctx.font = "bold 40px system-ui, sans-serif"; ctx.fillText("Virtual Lab", 104, 72);
+      ctx.font = "15px system-ui, sans-serif"; ctx.fillText("Kantor TI · Belajar sambil magang", 106, 96);
+      // teks tegak
+      ctx.save(); ctx.translate(92, h - 40); ctx.rotate(-Math.PI / 2);
+      ctx.fillStyle = "#fff"; ctx.font = "bold 64px system-ui, sans-serif"; ctx.fillText("VIRTUAL LAB", 0, 0);
+      ctx.fillStyle = "rgba(255,255,255,.55)"; ctx.font = "italic 52px Georgia, serif"; ctx.fillText("selamat datang", 10, 52);
+      ctx.restore();
+      // info konsultasi
+      ctx.fillStyle = "rgba(15,23,42,.55)"; ctx.fillRect(176, 590, 236, 98);
+      ctx.fillStyle = "#fbbf24"; ctx.font = "bold 19px system-ui, sans-serif"; ctx.fillText("Konsultasi Bu Arisa", 188, 620);
+      ctx.fillStyle = "#fff"; ctx.font = "16px system-ui, sans-serif";
+      ctx.fillText("Senin–Jumat", 188, 646); ctx.fillText("09.00–17.00", 188, 670);
     }),
   }));
-  tvScreen.position.set(-LOBBY_W + 0.08, 1.95, TVZ);
-  tvScreen.rotation.y = Math.PI / 2;
-  scene.add(tvScreen);
+  tScreen.position.set(0, 1.55, 0.052);
+  totem.add(tScreen);
+  const tGlass = box(0.7, 0.68, 0.02, new THREE.MeshStandardMaterial({ color: 0x555555, transparent: true, opacity: 0.55, roughness: 0.1, metalness: 0.4 }));
+  tGlass.position.set(0, 0.6, 0.065);
+  totem.add(tGlass);
+  for (const [sx, sy] of [[-0.29, 0.88], [0.29, 0.88], [-0.29, 0.32], [0.29, 0.32]]) {
+    const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.03, 12), mat(0xd1d5db, { metalness: 0.9, roughness: 0.2 }));
+    bolt.rotation.x = Math.PI / 2;
+    bolt.position.set(sx, sy, 0.085);
+    totem.add(bolt);
+  }
   for (const dz of [-0.7, 0, 0.7]) waitChair(-LOBBY_W + 0.6, TVZ + dz, Math.PI / 2);
   plant(-LOBBY_W + 0.55, RZ - 2.6, 1.15);
-  plant(-LOBBY_W + 0.6, RZ + 2.4, 1.1);
+  plant(-LOBBY_W + 0.55, RZ + 2.15, 1.05);
   plant(-LOBBY_W + 0.55, zBack - 0.5, 1.0);
   plant(LOBBY_W - 0.5, zBack - 0.5, 1.0);
   plant(-HALF_W - 0.5, zCorr + 0.5, 0.9);
   plant(HALF_W + 0.5, zCorr + 0.5, 0.9);
+
+  // ---------- Gerbang masuk (speed gate) dan pintu kaca depan ----------
+  const GATE_Z = zStart + 4;
+  const GATE_CAB = [-2.1, -0.7, 0.7, 2.1]; // kabinet; jalur di antaranya
+  const gateParts = [];
+  const flaps = [];
+  const cabMat = mat(0xd5d9de, { metalness: 0.7, roughness: 0.3 });
+  const flapMat = new THREE.MeshStandardMaterial({ color: 0x9fd3ff, transparent: true, opacity: 0.45, roughness: 0.05, depthWrite: false, side: THREE.DoubleSide });
+  GATE_CAB.forEach((cx, i) => {
+    const cab = box(0.2, 1.0, 1.3, cabMat);
+    cab.position.set(cx, 0.5, GATE_Z);
+    scene.add(cab);
+    gateParts.push(cab);
+    const top = box(0.22, 0.03, 1.32, blackMat);
+    top.position.set(cx, 1.015, GATE_Z);
+    scene.add(top);
+    const led = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.06), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+    led.rotation.x = -Math.PI / 2;
+    led.position.set(cx, 1.035, GATE_Z + 0.5);
+    scene.add(led);
+    flaps.push({ led });
+    // sayap kaca ke kiri dan kanan kabinet (bukan di sisi dinding)
+    for (const dir of [-1, 1]) {
+      if ((i === 0 && dir < 0) || (i === GATE_CAB.length - 1 && dir > 0)) continue;
+      const pivot = new THREE.Group();
+      pivot.position.set(cx + dir * 0.1, 0.62, GATE_Z);
+      const flap = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.6), flapMat);
+      flap.position.x = dir * 0.25;
+      flap.rotation.y = 0;
+      pivot.add(flap);
+      pivot.userData.dir = dir;
+      scene.add(pivot);
+      flaps.push({ pivot });
+      gateParts.push(flap);
+    }
+  });
+  // Pagar kaca dari gerbang ke dinding
+  for (const s of [-1, 1]) {
+    const w = LOBBY_W - 2.2;
+    const rail = new THREE.Mesh(new THREE.PlaneGeometry(w, 1.0), flapMat);
+    rail.position.set(s * (2.2 + w / 2), 0.55, GATE_Z);
+    scene.add(rail);
+    const cap = box(w, 0.04, 0.05, cabMat);
+    cap.position.set(s * (2.2 + w / 2), 1.06, GATE_Z);
+    scene.add(cap);
+  }
+  // Papan gantung di atas gerbang
+  const gateSign = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.55), new THREE.MeshBasicMaterial({
+    map: canvasTexture(900, 138, (ctx, w, h) => {
+      ctx.fillStyle = "#0f172a"; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = "#38bdf8"; ctx.fillRect(0, h - 8, w, 8);
+      ctx.fillStyle = "#fff"; ctx.font = "bold 56px system-ui, sans-serif"; ctx.textAlign = "center";
+      ctx.fillText("🔐 GERBANG MASUK", w / 2, 66);
+      ctx.fillStyle = "#cbd5e1"; ctx.font = "28px system-ui, sans-serif";
+      ctx.fillText("Isi nama atau masuk dengan Google untuk lewat", w / 2, 112);
+    }),
+  }));
+  gateSign.position.set(0, 3.45, GATE_Z + 0.03);
+  scene.add(gateSign);
+  const gateSignBack = box(3.6, 0.55, 0.04, blackMat);
+  gateSignBack.position.set(0, 3.45, GATE_Z);
+  scene.add(gateSignBack);
+  gateParts.push(gateSign);
+  for (const sx of [-1.6, 1.6]) {
+    const rod = box(0.02, WALL_H - 3.72, 0.02, blackMat);
+    rod.castShadow = false;
+    rod.position.set(sx, (WALL_H + 3.72) / 2, GATE_Z);
+    scene.add(rod);
+  }
+  const GATE_FRONT = new THREE.Vector3(0, 0, GATE_Z + 1.2);
+
+  // Pintu kaca depan (dinding belakang lobi)
+  for (const dx of [-0.75, 0.75]) {
+    const door = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 2.5), new THREE.MeshStandardMaterial({ color: 0xbcd8ee, transparent: true, opacity: 0.55, roughness: 0.05 }));
+    door.position.set(dx, 1.25, zBack - 0.02);
+    door.rotation.y = Math.PI;
+    scene.add(door);
+    const handle = box(0.04, 0.6, 0.04, cabMat);
+    handle.position.set(dx * 0.12, 1.1, zBack - 0.06);
+    scene.add(handle);
+  }
+  const doorFrame = box(3.1, 0.08, 0.06, blackMat);
+  doorFrame.position.set(0, 2.54, zBack - 0.03);
+  scene.add(doorFrame);
+  for (const fx of [-1.53, 0, 1.53]) {
+    const post = box(0.06, 2.5, 0.06, blackMat);
+    post.position.set(fx, 1.25, zBack - 0.03);
+    scene.add(post);
+  }
 
   // ---------- Ruang divisi ----------
   const glassMat = new THREE.MeshStandardMaterial({ color: 0xbfdbfe, transparent: true, opacity: 0.16, roughness: 0.05, metalness: 0.1, depthWrite: false, side: THREE.DoubleSide });
@@ -841,7 +964,10 @@ export function createBuilding(container, courses, { onNearDoor, onNearSpot, onE
 
   // Avatar pengunjung
   let player = makeCharacter(lookFromId("tamu"));
-  const pos = new THREE.Vector3(0, 0, zStart - 1.5);
+  let gateOpen = gateOpenInit;
+  let gateAnim = gateOpen ? 1 : 0;
+  const OUTSIDE = () => new THREE.Vector3(0, 0, zBack - 2.8);
+  const pos = gateOpen ? new THREE.Vector3(0, 0, zStart - 1.5) : OUTSIDE();
   let heading = Math.PI; // menghadap ke dalam lorong (-z)
   player.position.copy(pos);
   scene.add(player);
@@ -896,6 +1022,7 @@ export function createBuilding(container, courses, { onNearDoor, onNearSpot, onE
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
     const hitDoor = ray.intersectObjects(clickables)[0];
+    if (hitDoor?.object.userData.zoom) return onZoom?.(hitDoor.object.material.map.image.toDataURL("image/png"));
     if (hitDoor) {
       const o = hitDoor.object;
       return o.userData.spot ? walkToSpot(o.userData.spot) : walkToCourse(o.userData.courseId);
@@ -925,6 +1052,12 @@ export function createBuilding(container, courses, { onNearDoor, onNearSpot, onE
 
   function clampPos(v) {
     v.z = THREE.MathUtils.clamp(v.z, zEnd + 1, zBack - 0.8);
+    // Gerbang tertutup: tidak bisa masuk. Terbuka: lewat jalur di antara kabinet.
+    if (!gateOpen) v.z = Math.max(v.z, GATE_Z + 0.85);
+    else if (Math.abs(v.z - GATE_Z) < 0.85) {
+      v.x = THREE.MathUtils.clamp(v.x, -1.85, 1.85);
+      if (Math.abs(Math.abs(v.x) - 0.7) < 0.28) v.x = Math.sign(v.x || 1) * (Math.abs(v.x) < 0.7 ? 0.42 : 0.98);
+    }
     const hw = v.z > zCorr + 0.3 ? LOBBY_W : HALF_W;
     v.x = THREE.MathUtils.clamp(v.x, -hw + 0.6, hw - 0.6);
     v.y = 0;
@@ -935,10 +1068,13 @@ export function createBuilding(container, courses, { onNearDoor, onNearSpot, onE
   const spots = [
     { id: "reception", front: RECEP_FRONT, heading: -Math.PI / 2 },
     { id: "lift", front: LIFT_FRONT, heading: Math.PI / 2 },
+    { id: "gate", front: GATE_FRONT, heading: Math.PI },
   ];
   const markSpot = (parts, id) => parts.forEach((m) => m.traverse((o) => { if (o.isMesh) { o.userData.spot = id; clickables.push(o); } }));
   markSpot(recepParts, "reception");
   markSpot(liftParts, "lift");
+  markSpot(gateParts, "gate");
+  clickables.push(dirBoard);
   let pendingSpot = null;
   let nearSpot = null;
   function walkToSpot(id) {
@@ -950,6 +1086,7 @@ export function createBuilding(container, courses, { onNearDoor, onNearSpot, onE
   }
 
   function walkToCourse(id) {
+    if (!gateOpen) return walkToSpot("gate");
     const d = doors.find((d) => d.course.id === id);
     if (!d) return;
     target = d.front.clone();
@@ -1020,6 +1157,11 @@ export function createBuilding(container, courses, { onNearDoor, onNearSpot, onE
     // Orang di ruang divisi dan resepsionis sesekali menoleh
     for (const { n, ph } of roomNpcs) n.userData.head.rotation.y = Math.sin(t * 0.5 + ph) * 0.35;
     receptionist.userData.head.rotation.y = Math.sin(t * 0.4) * 0.4;
+    gateAnim += ((gateOpen ? 1 : 0) - gateAnim) * 0.12;
+    for (const f of flaps) {
+      if (f.pivot) f.pivot.rotation.y = -f.pivot.userData.dir * gateAnim * (Math.PI / 2) * 0.95;
+      else f.led.material.color.set(gateOpen ? 0x22c55e : 0xef4444);
+    }
 
     // Pintu terdekat
     let best = null;
@@ -1079,6 +1221,18 @@ export function createBuilding(container, courses, { onNearDoor, onNearSpot, onE
       if (on) { keys.add(k); target = null; pendingDoor = null; pendingSpot = null; } else keys.delete(k);
     },
     setName,
+    // Buka/tutup gerbang masuk. Bila ditutup saat avatar di dalam, avatar dikembalikan ke depan gerbang.
+    setGateOpen(open) {
+      gateOpen = !!open;
+      if (!gateOpen && pos.z < GATE_Z + 0.85) {
+        pos.copy(OUTSIDE());
+        target = null;
+        heading = Math.PI;
+        player.rotation.y = heading;
+        camera.position.set(pos.x, 3.3, pos.z + 5.5);
+      }
+    },
+    get gateOpen() { return gateOpen; },
     // Taruh avatar di depan pintu kelas (misalnya saat kembali dari kelas)
     placeAtCourse(id) {
       const d = doors.find((d) => d.course.id === id);

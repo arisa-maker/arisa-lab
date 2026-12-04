@@ -141,7 +141,7 @@ a { color: var(--accent); }
 .pager button { border: 0; background: none; padding: 2px 8px; border-radius: 99px; color: var(--text); }
 .pager button:disabled { opacity: .3; }
 .board-zoom { width: min(1200px, calc(100vw - 24px)); padding: 12px; }
-.board-zoom img { display: block; width: 100%; height: auto; border-radius: 8px; }
+.board-zoom img { display: block; width: 100%; height: auto; max-height: calc(100dvh - 110px); object-fit: contain; border-radius: 8px; }
 .board-zoom .actions { align-items: center; justify-content: space-between; margin-top: 10px; }
 .panel-hint { color: var(--muted); font-size: .9rem; margin: 0; }
 
@@ -196,7 +196,7 @@ dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top
 
 @media (max-width: 600px) {
   .welcome p { display: none; }
-  .welcome::after { content: "Seret layar untuk memutar badan, tombol ▲ untuk maju, atau ketuk pintu kaca divisi."; display: block; color: var(--muted); font-size: .82rem; }
+  .welcome::after { content: "Isi nama di gerbang masuk. Seret layar untuk memutar badan, tombol ▲ untuk maju, atau ketuk pintu kaca divisi."; display: block; color: var(--muted); font-size: .82rem; }
 }
 
 /* Tombol gerak (berguna di layar sentuh) */
