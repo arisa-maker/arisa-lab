@@ -68,6 +68,7 @@ $("#identity-cancel").addEventListener("click", () => { $("#identity").close(); 
 
 function finishIdentity(u) {
   setUser({ ...u, at: new Date().toISOString() });
+  if (!$("#home").hidden) toast(`Check-in berhasil. Gerbang masuk sudah terbuka, ${u.name}! 🟢`);
   $("#identity").close();
   identityResolve?.(u);
   identityResolve = null;
@@ -179,18 +180,29 @@ function showSpotCard(id) {
   resetDoorExtras();
   card.hidden = false;
   const k = CONFIG.contact;
+  const u = getUser();
   if (id === "gate") {
-    const u = getUser();
     card.style.setProperty("--accent", "#0ea5e9");
     $("#door-code").textContent = "Gerbang masuk · Lobi";
-    $("#door-title").textContent = u ? `Selamat datang, ${u.name}` : "Kenalan dulu, ya";
+    $("#door-title").textContent = u ? `Selamat datang, ${u.name}` : "Check-in di resepsionis dulu";
     $("#door-desc").textContent = u
       ? "Gerbang sudah terbuka. Silakan masuk dan pilih divisi di lorong."
-      : "Isi nama dan email (atau masuk dengan Google) untuk membuka gerbang. Tidak ada absensi.";
+      : "Gerbang terbuka setelah kamu mengisi nama di meja resepsionis.";
     const b = $("#door-enter");
     b.hidden = !!u;
     b.disabled = false;
-    b.textContent = "🔐 Isi identitas & masuk";
+    b.textContent = "🛎️ Ke resepsionis";
+    b.onclick = () => building.walkToSpot("reception");
+    return;
+  }
+  if (id === "reception" && !u) {
+    card.style.setProperty("--accent", "#b07a45");
+    $("#door-code").textContent = "Resepsionis · Check-in";
+    $("#door-title").textContent = "Selamat datang di Virtual Lab";
+    $("#door-desc").textContent = "Isi nama dan email (atau masuk dengan Google) untuk check-in. Setelah itu gerbang masuk terbuka. Tidak ada absensi.";
+    const b = $("#door-enter");
+    b.disabled = false;
+    b.textContent = "📝 Check-in";
     b.onclick = () => askIdentity();
     return;
   }
@@ -381,7 +393,7 @@ function onUserChanged() {
   renderUserChip();
   const u = getUser();
   building?.setGateOpen(!!u);
-  if (currentSpot === "gate") showSpotCard("gate");
+  if (currentSpot) showSpotCard(currentSpot);
   if (!u) leavePresence();
   else if (presence) presence.setProfile({ name: u.name, intro: u.intro, look: lookId });
   const course = COURSES.find((c) => c.id === presenceCourse) || currentCourse;
@@ -825,7 +837,7 @@ function route() {
   if ($("#console").open) $("#console").close();
   const m = location.hash.match(/^#(kelas|praktikum)-([\w-]+)/);
   if (m && !getUser()) {
-    toast("Isi nama di gerbang masuk lobi dulu, lalu pilih divisinya.");
+    toast("Check-in dulu di resepsionis lobi, lalu lewati gerbang ke divisinya.");
     location.hash = "beranda";
     return;
   }

@@ -196,7 +196,7 @@ dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top
 
 @media (max-width: 600px) {
   .welcome p { display: none; }
-  .welcome::after { content: "Isi nama di gerbang masuk. Seret layar untuk memutar badan, tombol ▲ untuk maju, atau ketuk pintu kaca divisi."; display: block; color: var(--muted); font-size: .82rem; }
+  .welcome::after { content: "Check-in di resepsionis, lalu lewati gerbang. Seret layar untuk memutar badan, tombol ▲ untuk maju, atau ketuk pintu kaca divisi."; display: block; color: var(--muted); font-size: .82rem; }
 }
 
 /* Tombol gerak (berguna di layar sentuh) */

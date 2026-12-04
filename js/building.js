@@ -593,7 +593,7 @@ export function createBuilding(container, courses, { onNearDoor, onNearSpot, onE
     totem.add(bolt);
   }
   for (const dz of [-0.7, 0, 0.7]) waitChair(-LOBBY_W + 0.6, TVZ + dz, Math.PI / 2);
-  plant(-LOBBY_W + 0.55, RZ - 2.6, 1.15);
+  plant(-LOBBY_W + 0.55, RZ - 2.3, 1.1);
   plant(-LOBBY_W + 0.55, RZ + 2.15, 1.05);
   plant(-LOBBY_W + 0.55, zBack - 0.5, 1.0);
   plant(LOBBY_W - 0.5, zBack - 0.5, 1.0);
@@ -601,7 +601,7 @@ export function createBuilding(container, courses, { onNearDoor, onNearSpot, onE
   plant(HALF_W + 0.5, zCorr + 0.5, 0.9);
 
   // ---------- Gerbang masuk (speed gate) dan pintu kaca depan ----------
-  const GATE_Z = zStart + 4;
+  const GATE_Z = zCorr + 1.7; // setelah resepsionis, sebelum lorong
   const GATE_CAB = [-2.1, -0.7, 0.7, 2.1]; // kabinet; jalur di antaranya
   const gateParts = [];
   const flaps = [];
@@ -653,19 +653,19 @@ export function createBuilding(container, courses, { onNearDoor, onNearSpot, onE
       ctx.fillStyle = "#fff"; ctx.font = "bold 56px system-ui, sans-serif"; ctx.textAlign = "center";
       ctx.fillText("🔐 GERBANG MASUK", w / 2, 66);
       ctx.fillStyle = "#cbd5e1"; ctx.font = "28px system-ui, sans-serif";
-      ctx.fillText("Isi nama atau masuk dengan Google untuk lewat", w / 2, 112);
+      ctx.fillText("Sudah check-in di resepsionis? Silakan lewat", w / 2, 112);
     }),
   }));
-  gateSign.position.set(0, 3.45, GATE_Z + 0.03);
+  gateSign.position.set(0, 3.0, GATE_Z + 0.03);
   scene.add(gateSign);
   const gateSignBack = box(3.6, 0.55, 0.04, blackMat);
-  gateSignBack.position.set(0, 3.45, GATE_Z);
+  gateSignBack.position.set(0, 3.0, GATE_Z);
   scene.add(gateSignBack);
   gateParts.push(gateSign);
   for (const sx of [-1.6, 1.6]) {
-    const rod = box(0.02, WALL_H - 3.72, 0.02, blackMat);
+    const rod = box(0.02, WALL_H - 3.27, 0.02, blackMat);
     rod.castShadow = false;
-    rod.position.set(sx, (WALL_H + 3.72) / 2, GATE_Z);
+    rod.position.set(sx, (WALL_H + 3.27) / 2, GATE_Z);
     scene.add(rod);
   }
   const GATE_FRONT = new THREE.Vector3(0, 0, GATE_Z + 1.2);
@@ -967,7 +967,7 @@ export function createBuilding(container, courses, { onNearDoor, onNearSpot, onE
   let gateOpen = gateOpenInit;
   let gateAnim = gateOpen ? 1 : 0;
   const OUTSIDE = () => new THREE.Vector3(0, 0, zBack - 2.8);
-  const pos = gateOpen ? new THREE.Vector3(0, 0, zStart - 1.5) : OUTSIDE();
+  const pos = gateOpen ? new THREE.Vector3(0, 0, GATE_Z - 0.9) : OUTSIDE();
   let heading = Math.PI; // menghadap ke dalam lorong (-z)
   player.position.copy(pos);
   scene.add(player);
@@ -1086,7 +1086,7 @@ export function createBuilding(container, courses, { onNearDoor, onNearSpot, onE
   }
 
   function walkToCourse(id) {
-    if (!gateOpen) return walkToSpot("gate");
+    if (!gateOpen) return walkToSpot("reception");
     const d = doors.find((d) => d.course.id === id);
     if (!d) return;
     target = d.front.clone();
