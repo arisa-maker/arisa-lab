@@ -77,6 +77,10 @@ a { color: var(--accent); }
 .door-card small { color: var(--accent); font-weight: 700; }
 .door-card h2 { margin: 2px 0 4px; font-size: 1.3rem; }
 .door-card p { margin: 0 0 12px; color: var(--muted); font-size: .92rem; }
+.door-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.door-actions a.pill { text-decoration: none; }
+.door-info { list-style: none; margin: -4px 0 12px; padding: 0; display: grid; gap: 4px; font-size: .9rem; }
+.door-info a { color: var(--accent); font-weight: 600; word-break: break-all; }
 @keyframes rise { from { transform: translate(-50%, 12px); opacity: 0; } }
 
 /* ---------- Kelas ---------- */

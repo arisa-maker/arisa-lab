@@ -10,4 +10,11 @@ export const CONFIG = {
   askIdentityAfter: 1,
   // Pengenal unik aplikasi untuk fitur kenalan (P2P). Ganti bila membuat salinan situs.
   appId: "arisa-maker/virtual-lab",
+  // Kontak dosen yang tampil di meja resepsionis lobi.
+  contact: {
+    name: "Arisa Olivia Putri",
+    email: "arisa@jgu.ac.id",
+    hours: "Senin–Jumat, 09.00–17.00",
+    appointmentUrl: "https://sites.google.com/jgu.ac.id/arisaolivia/appointment",
+  },
 };

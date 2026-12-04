@@ -88,7 +88,7 @@ function screenTex(kind, seed = 0) {
   return t;
 }
 
-export function createBuilding(container, courses, { onNearDoor, onEnter } = {}) {
+export function createBuilding(container, courses, { onNearDoor, onNearSpot, onEnter } = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
@@ -220,32 +220,200 @@ export function createBuilding(container, courses, { onNearDoor, onEnter } = {})
   lintel.position.set(0, WALL_H - 0.92, zCorr);
   scene.add(lintel);
 
-  // Meja resepsionis melengkung (kiri lobi)
+  // ---------- Resepsionis (gaya beton + kayu, plafon bilah hitam) ----------
+  const woodTex = canvasTexture(512, 512, (ctx, w, h) => {
+    ctx.fillStyle = "#b9824f";
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 140; i++) {
+      const y = Math.random() * h;
+      ctx.strokeStyle = `rgba(${90 + Math.random() * 40},${50 + Math.random() * 25},20,${0.12 + Math.random() * 0.18})`;
+      ctx.lineWidth = 1 + Math.random() * 3;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      for (let x = 0; x <= w; x += 32) ctx.lineTo(x, y + Math.sin(x / 70 + i) * 4);
+      ctx.stroke();
+    }
+  });
+  const concreteTex = canvasTexture(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = "#b9bcbf";
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 2600; i++) {
+      const v = 150 + Math.random() * 60;
+      ctx.fillStyle = `rgba(${v},${v},${v + 4},0.35)`;
+      ctx.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+    }
+  });
+  const woodMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.55 });
+  const concMat = new THREE.MeshStandardMaterial({ map: concreteTex, roughness: 0.9 });
+  const blackMat = mat(0x111111, { roughness: 0.6 });
+
+  // Dinding kiri lobi: panel beton + panel kayu tinggi dengan papan arah
+  const RZ = zStart - 2.4; // pusat area resepsionis (sepanjang z)
+  const concWall = new THREE.Mesh(new THREE.PlaneGeometry(2.2, WALL_H), concMat);
+  concWall.position.set(-LOBBY_W + 0.01, WALL_H / 2, RZ - 2.2);
+  concWall.rotation.y = Math.PI / 2;
+  scene.add(concWall);
+  const woodWall = new THREE.Mesh(new THREE.PlaneGeometry(2.6, WALL_H), woodMat);
+  woodWall.position.set(-LOBBY_W + 0.01, WALL_H / 2, RZ + 0.2);
+  woodWall.rotation.y = Math.PI / 2;
+  scene.add(woodWall);
+  const signTex = (text, arrow) => canvasTexture(128, 512, (ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = "#1f1a17";
+    ctx.save();
+    ctx.translate(w / 2 + 14, h - 20);
+    ctx.rotate(-Math.PI / 2);
+    ctx.font = "bold 58px system-ui, sans-serif";
+    ctx.fillText(text, 0, 0);
+    ctx.restore();
+    ctx.beginPath();
+    if (arrow === "up") { ctx.moveTo(w / 2 - 22, 60); ctx.lineTo(w / 2 + 22, 60); ctx.lineTo(w / 2, 20); }
+    else { ctx.moveTo(w / 2 - 22, 20); ctx.lineTo(w / 2 + 22, 20); ctx.lineTo(w / 2, 60); }
+    ctx.fill();
+  });
+  const wallSign = (text, arrow, z, tex = signTex(text, arrow)) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 1.2), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
+    m.position.set(-LOBBY_W + 0.03, 2.25, z);
+    m.rotation.y = Math.PI / 2;
+    scene.add(m);
+  };
+  wallSign("divisi", "up", RZ - 0.6); // panah ke arah lorong
+  wallSign("lift", "down", RZ + 1.0);
+
+  // Meja: blok beton tinggi + blok kayu berlogo di atas alas hitam
   const recep = new THREE.Group();
-  recep.position.set(-LOBBY_W + 2.0, 0, zStart - 2.6);
-  recep.rotation.y = Math.PI / 2.6;
+  recep.position.set(-LOBBY_W + 2.1, 0, RZ);
+  recep.rotation.y = Math.PI / 2; // muka meja menghadap ke tengah lobi (+x)
   scene.add(recep);
-  const deskFront = box(2.6, 1.05, 0.5, mat(0xffffff));
-  deskFront.position.y = 0.525;
-  recep.add(deskFront);
-  const deskTop = box(2.75, 0.06, 0.65, mat(0x8b6b4a));
-  deskTop.position.y = 1.08;
-  recep.add(deskTop);
-  const deskStripe = box(2.62, 0.12, 0.02, mat(0x38bdf8, { emissive: 0x38bdf8, emissiveIntensity: 0.4 }));
-  deskStripe.position.set(0, 0.8, 0.26);
-  recep.add(deskStripe);
-  const recepSign = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.32), new THREE.MeshBasicMaterial({
-    map: canvasTexture(512, 100, (ctx, w, h) => { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, w, h); ctx.fillStyle = "#0f172a"; ctx.textAlign = "center"; ctx.font = "bold 54px system-ui, sans-serif"; ctx.fillText("RESEPSIONIS", w / 2, 70); }),
+  const plinth = box(3.0, 0.1, 0.62, blackMat);
+  plinth.position.set(0, 0.05, -0.02);
+  recep.add(plinth);
+  const conc = box(1.45, 1.18, 0.7, concMat);
+  conc.position.set(-0.8, 0.69, 0);
+  recep.add(conc);
+  const concTop = box(1.45, 0.1, 0.35, concMat); // bibir meja tinggi
+  concTop.position.set(-0.8, 1.32, 0.18);
+  recep.add(concTop);
+  const wood = box(1.55, 1.0, 0.78, woodMat);
+  wood.position.set(0.72, 0.6, 0.04);
+  recep.add(wood);
+  const logoMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.5), new THREE.MeshBasicMaterial({
+    transparent: true,
+    map: canvasTexture(300, 200, (ctx, w, h) => {
+      ctx.clearRect(0, 0, w, h);
+      ctx.strokeStyle = ctx.fillStyle = "#2a1c12";
+      ctx.lineWidth = 7;
+      ctx.beginPath(); ctx.arc(w / 2, 52, 38, 0, 7); ctx.stroke();
+      ctx.font = "bold 44px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("VL", w / 2, 68);
+      ctx.font = "bold 46px system-ui, sans-serif";
+      ctx.fillText("Virtual Lab", w / 2, 160);
+    }),
   }));
-  recepSign.position.set(0, 0.48, 0.255);
-  recep.add(recepSign);
+  logoMesh.position.set(0.72, 0.62, 0.435);
+  recep.add(logoMesh);
+  // Papan kecil kontak dosen di atas meja kayu
+  const contactPlate = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.2), new THREE.MeshBasicMaterial({
+    map: canvasTexture(420, 136, (ctx, w, h) => {
+      ctx.fillStyle = "#111827"; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = "#fbbf24"; ctx.font = "bold 30px system-ui, sans-serif"; ctx.fillText("Kontak & janji temu", 16, 48);
+      ctx.fillStyle = "#fff"; ctx.font = "26px system-ui, sans-serif"; ctx.fillText("Bu Arisa · arisa@jgu.ac.id", 16, 98);
+    }),
+  }));
+  contactPlate.position.set(0.72, 1.18, 0.2);
+  contactPlate.rotation.x = -0.5;
+  recep.add(contactPlate);
+  const plateStand = box(0.6, 0.12, 0.08, blackMat);
+  plateStand.position.set(0.72, 1.12, 0.17);
+  recep.add(plateStand);
+  // Dua monitor di atas meja beton
+  for (const mx of [-1.15, -0.5]) {
+    const mon = box(0.5, 0.32, 0.03, blackMat);
+    mon.position.set(mx, 1.52, -0.22);
+    mon.rotation.y = Math.PI;
+    recep.add(mon);
+    const st = box(0.05, 0.2, 0.05, blackMat);
+    st.position.set(mx, 1.32, -0.22);
+    recep.add(st);
+  }
+  const chairR = box(0.5, 0.5, 0.5, blackMat);
+  chairR.position.set(-0.6, 0.25, -0.9);
+  recep.add(chairR);
   const receptionist = makeCharacter({ skin: SKIN[1], shirt: 0x0f766e, hair: HIJAB[3], hijab: true, scale: 1 });
-  receptionist.position.set(0, 0, -0.75);
+  receptionist.position.set(0.2, 0, -0.85);
   recep.add(receptionist);
-  const rMon = box(0.5, 0.32, 0.03, mat(0x111827));
-  rMon.position.set(0.7, 1.35, -0.1);
-  rMon.rotation.y = Math.PI;
-  recep.add(rMon);
+  const recepTag = makeNameTag("Resepsionis · klik untuk kontak", { bg: "rgba(17,24,39,.88)" });
+  recepTag.position.set(0.2, 2.25, -0.85);
+  recepTag.scale.multiplyScalar(0.8);
+  recep.add(recepTag);
+  // Plafon bilah hitam + lampu gantung di atas meja
+  for (let k = 0; k < 9; k++) {
+    const slat = box(3.6, 0.32, 0.07, blackMat);
+    slat.castShadow = false;
+    slat.position.set(-LOBBY_W + 1.8, WALL_H - 0.18, RZ - 2.0 + k * 0.45);
+    slat.geometry = new THREE.BoxGeometry(3.4, 0.32, 0.07);
+    scene.add(slat);
+  }
+  for (const dz of [-0.9, 0, 0.9]) {
+    const cord = box(0.01, 0.9, 0.01, blackMat);
+    cord.position.set(-LOBBY_W + 2.1, WALL_H - 0.6, RZ + dz);
+    scene.add(cord);
+    const pend = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.4, 16), blackMat);
+    pend.position.set(-LOBBY_W + 2.1, WALL_H - 1.2, RZ + dz);
+    scene.add(pend);
+    const bulb = new THREE.Mesh(new THREE.CircleGeometry(0.05, 16), new THREE.MeshBasicMaterial({ color: 0xffe2a8 }));
+    bulb.rotation.x = Math.PI / 2;
+    bulb.position.set(-LOBBY_W + 2.1, WALL_H - 1.405, RZ + dz);
+    scene.add(bulb);
+  }
+  const warm = new THREE.PointLight(0xffd8a0, 6, 5, 1.6);
+  warm.position.set(-LOBBY_W + 2.6, WALL_H - 1.5, RZ);
+  scene.add(warm);
+  const recepParts = [conc, concTop, wood, logoMesh, contactPlate, receptionist];
+  const RECEP_FRONT = new THREE.Vector3(-LOBBY_W + 3.25, 0, RZ + 0.7);
+
+  // ---------- Lift (dinding kanan lobi) ----------
+  const steelMat = mat(0xc7ccd3, { metalness: 0.85, roughness: 0.25 });
+  const liftParts = [];
+  const LIFT_ZS = [zStart - 0.2, zStart + 1.6];
+  LIFT_ZS.forEach((lz, li) => {
+    const g = new THREE.Group();
+    g.position.set(LOBBY_W, 0, lz);
+    g.rotation.y = -Math.PI / 2; // menghadap ke tengah lobi (-x)
+    scene.add(g);
+    const surround = box(1.5, 2.55, 0.08, mat(0x2b2f36, { metalness: 0.4 }));
+    surround.position.set(0, 1.275, 0.02);
+    g.add(surround);
+    for (const dx of [-0.29, 0.29]) {
+      const leaf = box(0.56, 2.25, 0.04, steelMat);
+      leaf.position.set(dx, 1.125, 0.08);
+      g.add(leaf);
+      liftParts.push(leaf);
+    }
+    const disp = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.18), new THREE.MeshBasicMaterial({
+      map: canvasTexture(200, 72, (ctx, w, h) => { ctx.fillStyle = "#050505"; ctx.fillRect(0, 0, w, h); ctx.fillStyle = "#f87171"; ctx.font = "bold 50px ui-monospace, monospace"; ctx.fillText(li ? "▼ 2" : "▲ 1", 40, 54); }),
+    }));
+    disp.position.set(0, 2.4, 0.07);
+    g.add(disp);
+    const panel = box(0.12, 0.3, 0.03, steelMat);
+    panel.position.set(0.9, 1.15, 0.05);
+    g.add(panel);
+    for (const by of [1.22, 1.08]) {
+      const btn = new THREE.Mesh(new THREE.CircleGeometry(0.03, 16), new THREE.MeshBasicMaterial({ color: by > 1.15 ? 0xfbbf24 : 0xe5e7eb }));
+      btn.position.set(0.9, by, 0.07);
+      g.add(btn);
+    }
+    liftParts.push(surround, disp);
+  });
+  const liftSign = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.36), new THREE.MeshBasicMaterial({
+    map: canvasTexture(512, 116, (ctx, w, h) => { ctx.fillStyle = "#111827"; ctx.fillRect(0, 0, w, h); ctx.fillStyle = "#fff"; ctx.font = "bold 52px system-ui, sans-serif"; ctx.fillText("⇅ LIFT", 24, 76); ctx.fillStyle = "#94a3b8"; ctx.font = "30px system-ui, sans-serif"; ctx.fillText("Lantai 1–2", 260, 74); }),
+  }));
+  liftSign.position.set(LOBBY_W - 0.02, 3.05, (LIFT_ZS[0] + LIFT_ZS[1]) / 2);
+  liftSign.rotation.y = -Math.PI / 2;
+  scene.add(liftSign);
+  liftParts.push(liftSign);
+  const LIFT_FRONT = new THREE.Vector3(LOBBY_W - 1.4, 0, (LIFT_ZS[0] + LIFT_ZS[1]) / 2);
 
   // Papan direktori divisi (kanan lobi, menghadap ke dalam)
   const dirBoard = new THREE.Mesh(
@@ -306,9 +474,9 @@ export function createBuilding(container, courses, { onNearDoor, onEnter } = {})
     g.rotation.y = rot;
     scene.add(g);
   }
-  sofa(LOBBY_W - 0.6, zStart - 0.2, -Math.PI / 2);
-  plant(LOBBY_W - 0.5, zStart + 1.6);
-  plant(-LOBBY_W + 0.5, zStart + 1.6);
+  sofa(-LOBBY_W + 0.6, zStart + 1.5, Math.PI / 2);
+  plant(LOBBY_W - 0.5, zStart + 2.9);
+  plant(-LOBBY_W + 0.5, zStart + 2.9);
   plant(-HALF_W - 0.5, zCorr + 0.5, 0.9);
   plant(HALF_W + 0.5, zCorr + 0.5, 0.9);
 
@@ -616,7 +784,7 @@ export function createBuilding(container, courses, { onNearDoor, onEnter } = {})
     if (["arrowup", "arrowdown", "arrowleft", "arrowright", "w", "a", "s", "d"].includes(k)) {
       keys.add(k);
       target = null;
-      pendingDoor = null;
+      pendingDoor = null; pendingSpot = null;
       e.preventDefault();
     }
     if (k === "enter" && nearDoor?.open) onEnter?.(nearDoor.course);
@@ -642,11 +810,14 @@ export function createBuilding(container, courses, { onNearDoor, onEnter } = {})
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
     const hitDoor = ray.intersectObjects(clickables)[0];
-    if (hitDoor) return walkToCourse(hitDoor.object.userData.courseId);
+    if (hitDoor) {
+      const o = hitDoor.object;
+      return o.userData.spot ? walkToSpot(o.userData.spot) : walkToCourse(o.userData.courseId);
+    }
     const hit = ray.intersectObject(floor)[0] || ray.intersectObject(runner)[0];
     if (hit) {
       target = clampPos(hit.point.clone());
-      pendingDoor = null;
+      pendingDoor = null; pendingSpot = null;
     }
   });
   el.addEventListener("pointermove", (e) => {
@@ -655,7 +826,7 @@ export function createBuilding(container, courses, { onNearDoor, onEnter } = {})
       if (down.dragged) {
         heading -= (e.clientX - down.lastX) * 0.008;
         target = null;
-        pendingDoor = null;
+        pendingDoor = null; pendingSpot = null;
       }
       down.lastX = e.clientX;
       return;
@@ -674,11 +845,30 @@ export function createBuilding(container, courses, { onNearDoor, onEnter } = {})
     return v;
   }
 
+  // Titik khusus lobi: meja resepsionis dan lift
+  const spots = [
+    { id: "reception", front: RECEP_FRONT, heading: -Math.PI / 2 },
+    { id: "lift", front: LIFT_FRONT, heading: Math.PI / 2 },
+  ];
+  const markSpot = (parts, id) => parts.forEach((m) => m.traverse((o) => { if (o.isMesh) { o.userData.spot = id; clickables.push(o); } }));
+  markSpot(recepParts, "reception");
+  markSpot(liftParts, "lift");
+  let pendingSpot = null;
+  let nearSpot = null;
+  function walkToSpot(id) {
+    const sp = spots.find((x) => x.id === id);
+    if (!sp) return;
+    target = sp.front.clone();
+    pendingDoor = null;
+    pendingSpot = sp;
+  }
+
   function walkToCourse(id) {
     const d = doors.find((d) => d.course.id === id);
     if (!d) return;
     target = d.front.clone();
     pendingDoor = d;
+    pendingSpot = null;
   }
 
   let nearDoor = null;
@@ -721,6 +911,8 @@ export function createBuilding(container, courses, { onNearDoor, onEnter } = {})
         target = null;
         if (pendingDoor) heading = pendingDoor.side < 0 ? -Math.PI / 2 : Math.PI / 2;
         pendingDoor = null;
+        if (pendingSpot) heading = pendingSpot.heading;
+        pendingSpot = null;
       }
     }
     const moving = dir.lengthSq() > 0;
@@ -753,6 +945,12 @@ export function createBuilding(container, courses, { onNearDoor, onEnter } = {})
     if (nd !== nearDoor) {
       nearDoor = nd;
       onNearDoor?.(nd ? nd.course : null);
+    }
+    let ns = null;
+    if (!nd) for (const sp of spots) if (Math.hypot(sp.front.x - pos.x, sp.front.z - pos.z) < 1.6) ns = sp;
+    if (ns !== nearSpot) {
+      nearSpot = ns;
+      onNearSpot?.(ns ? ns.id : null);
     }
     for (const d of doors) {
       const glow = d === nearDoor ? 0.35 + Math.sin(t * 4) * 0.15 : 0;
@@ -789,9 +987,10 @@ export function createBuilding(container, courses, { onNearDoor, onEnter } = {})
     pause() { running = false; keys.clear(); },
     resume() { running = true; resize(); },
     walkToCourse,
+    walkToSpot,
     // Untuk tombol layar sentuh: hold("arrowleft", true/false)
     hold(k, on) {
-      if (on) { keys.add(k); target = null; pendingDoor = null; } else keys.delete(k);
+      if (on) { keys.add(k); target = null; pendingDoor = null; pendingSpot = null; } else keys.delete(k);
     },
     setName,
     // Taruh avatar di depan pintu kelas (misalnya saat kembali dari kelas)

@@ -147,6 +147,7 @@ let lastCourse = null;
 function showDoorCard(c) {
   const card = $("#door-card");
   if (!c) { card.hidden = true; return; }
+  resetDoorExtras();
   card.hidden = false;
   card.style.setProperty("--accent", c.color);
   $("#door-code").textContent = `${divisionOf(c).division} · ${c.code} · ${c.teacher}`;
@@ -161,6 +162,51 @@ function showDoorCard(c) {
   btn.onclick = () => (location.hash = `kelas-${c.id}`);
 }
 
+function resetDoorExtras() {
+  $("#door-info").hidden = true;
+  $("#door-info").replaceChildren();
+  $("#door-link").hidden = true;
+  $("#door-enter").hidden = false;
+}
+
+// Kartu untuk meja resepsionis (kontak dosen) dan lift.
+function showSpotCard(id) {
+  const card = $("#door-card");
+  if (!id) { card.hidden = true; resetDoorExtras(); return; }
+  resetDoorExtras();
+  card.hidden = false;
+  const k = CONFIG.contact;
+  if (id === "reception") {
+    card.style.setProperty("--accent", "#b07a45");
+    $("#door-code").textContent = "Resepsionis · Lobi";
+    $("#door-title").textContent = `Kontak Bu ${k.name.split(" ")[0]}`;
+    $("#door-desc").textContent = `Ingin konsultasi atau bimbingan dengan ${k.name}? Kirim email atau buat janji temu.`;
+    const info = $("#door-info");
+    const li1 = document.createElement("li");
+    const a = document.createElement("a");
+    a.href = `mailto:${k.email}`;
+    a.textContent = k.email;
+    li1.append("✉️ ", a);
+    const li2 = document.createElement("li");
+    li2.textContent = `🕘 Jam kantor: ${k.hours}`;
+    info.append(li1, li2);
+    info.hidden = false;
+    $("#door-enter").textContent = "✉️ Kirim email";
+    $("#door-enter").disabled = false;
+    $("#door-enter").onclick = () => { location.href = `mailto:${k.email}`; };
+    const link = $("#door-link");
+    link.href = k.appointmentUrl;
+    link.textContent = "📅 Buat janji temu";
+    link.hidden = false;
+  } else {
+    card.style.setProperty("--accent", "#64748b");
+    $("#door-code").textContent = "Lift · Lantai 1–2";
+    $("#door-title").textContent = "Lantai 2 segera dibuka";
+    $("#door-desc").textContent = "Semua divisi saat ini ada di lantai 1. Lantai 2 disiapkan untuk divisi dan mata kuliah berikutnya.";
+    $("#door-enter").hidden = true;
+  }
+}
+
 function renderHome() {
   $("#home").hidden = false;
   $("#lab").hidden = true;
@@ -168,6 +214,7 @@ function renderHome() {
   if (!building) {
     building = createBuilding($("#building"), COURSES, {
       onNearDoor: showDoorCard,
+      onNearSpot: showSpotCard,
       onEnter: (c) => (location.hash = `kelas-${c.id}`),
     });
     for (const b of document.querySelectorAll(".pad button")) {
@@ -190,6 +237,12 @@ function renderHome() {
       li.appendChild(b);
       ul.appendChild(li);
     }
+    const li = document.createElement("li");
+    const rb = document.createElement("button");
+    rb.innerHTML = `<i style="background:#b07a45"></i><span><b>Resepsionis & kontak dosen</b><small>Lobi · email dan janji temu</small></span>`;
+    rb.addEventListener("click", () => { building.walkToSpot("reception"); $("#directory").open = false; });
+    li.appendChild(rb);
+    ul.appendChild(li);
   }
   const u = getUser();
   building.setName(u?.name || "", lookId);
