@@ -1,0 +1,14 @@
+<!-- Dibuat otomatis oleh tools/build-materi.mjs dari js/courses.js. Jangan diedit langsung. -->
+# Materi per mata kuliah
+
+Setiap mata kuliah adalah satu **divisi** di gedung virtual lab. Halaman di folder ini adalah salinan baca-saja dari materi di dalam lab; untuk belajar dengan urutan bertahap, kuis, dan praktikum, buka virtual lab-nya.
+
+| Kode | Mata kuliah | Ruang 3D | Materi | Praktikum | Halaman |
+|---|---|---|:-:|:-:|---|
+| CC301 | **Cloud Computing** | Ruang Data Center | 10 | 8 | [📂 cloud-computing](cloud-computing/README.md) |
+| IF101 | **Dasar Pemrograman** | Ruang Kelas | 5 | 0 | [📂 dasar-pemrograman](dasar-pemrograman/README.md) |
+| SD201 | Struktur Data | – | – | – | 🔒 segera dibuka |
+| BD202 | Basis Data | – | – | – | 🔒 segera dibuka |
+| PW301 | Pemrograman Web | – | – | – | 🔒 segera dibuka |
+| JK302 | Jaringan Komputer | – | – | – | 🔒 segera dibuka |
+| AI401 | Kecerdasan Buatan | – | – | – | 🔒 segera dibuka |
