@@ -899,10 +899,11 @@ export function createDataCenter(container, { onRackClick, onLaptopClick } = {})
       return;
     }
     if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 6) drag.moved = true;
-    tYaw = THREE.MathUtils.clamp(drag.yaw - (e.clientX - drag.x) * 0.004, -0.7, 0.7);
+    tYaw = view === "orbit" ? drag.yaw - (e.clientX - drag.x) * 0.006 : THREE.MathUtils.clamp(drag.yaw - (e.clientX - drag.x) * 0.004, -0.7, 0.7);
     tPitch = THREE.MathUtils.clamp(drag.pitch + (e.clientY - drag.y) * 0.003, -0.25, 0.35);
   });
 
+  let spin = 0; // -1/0/1 saat tombol putar ditahan
   let talkingUntil = 0, handUp = -1, cheerUntil = 0, running = true;
   let view = "board"; // "board" | "class" (seluruh ruangan) | "rack" (rak yang dibahas)
   let focus = null; // jenis rak yang sedang dibahas, "overview", "flow", atau null
@@ -973,6 +974,7 @@ export function createDataCenter(container, { onRackClick, onLaptopClick } = {})
     const t = clock.elapsedTime;
     const now = performance.now();
 
+    if (spin) tYaw += spin * dt * 1.3;
     yaw += (tYaw - yaw) * 0.08;
     pitch += (tPitch - pitch) * 0.08;
     if (view === "board") {
@@ -983,6 +985,11 @@ export function createDataCenter(container, { onRackClick, onLaptopClick } = {})
     } else if (view === "laptop") {
       camTarget.set(0.5 + yaw * 3, 1.8 + pitch * 2, -2.75);
       lookTarget.set(DESK.x, 1.15, DESK.z - 0.35);
+    } else if (view === "orbit") {
+      // Kamera mengelilingi kedua ruangan (ruang server + ruang pendingin) 360°
+      const cz = (FRONT + COOL_BACK) / 2;
+      camTarget.set(Math.sin(yaw) * (HALF - 0.5), 3.8 + pitch * 2, cz + Math.cos(yaw) * ((COOL_BACK - FRONT) / 2 - 0.5));
+      lookTarget.set(0, 1.0, cz);
     } else if (view === "cooling") {
       camTarget.set(0.5 + yaw * 3, 2.6 + pitch * 2, BACK - 4.4);
       lookTarget.set(yaw * 2, 1.5, BACK + 2.4);
@@ -1152,7 +1159,8 @@ export function createDataCenter(container, { onRackClick, onLaptopClick } = {})
       boardTex.needsUpdate = true;
     },
     getBoardImage() { return boardCanvas.toDataURL("image/png"); },
-    setView(v) { view = v; tYaw = tPitch = 0; },
+    setView(v) { view = v; tYaw = tPitch = 0; if (v === "orbit") yaw = tYaw = Math.PI - 0.5; },
+    spin(d) { spin = d; },
     getView() { return view; },
     talk(ms) { talkingUntil = performance.now() + ms; },
     stopTalk() { talkingUntil = 0; },

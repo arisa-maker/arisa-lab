@@ -434,6 +434,9 @@ function syncViewButtons() {
     v === "board" ? (dc ? "👀 Lihat seluruh ruangan" : "👀 Lihat seluruh kelas") : dc ? "📺 Fokus ke layar" : "📋 Fokus ke papan tulis";
   const cb = $("#cool-btn");
   cb.hidden = !dc;
+  $("#orbit-btn").hidden = !dc;
+  $("#orbit-btn").classList.toggle("on", v === "orbit");
+  $("#orbit-pad").hidden = !dc || v !== "orbit";
   cb.classList.toggle("on", v === "cooling");
   const rb = $("#rack-btn");
   if (labMode === "practice") {
@@ -826,6 +829,16 @@ $("#view-toggle").addEventListener("click", () => {
   room.setView(room.getView() === "board" ? "class" : "board");
   syncViewButtons();
 });
+$("#orbit-btn").addEventListener("click", () => {
+  room.setView(room.getView() === "orbit" ? "board" : "orbit");
+  syncViewButtons();
+});
+for (const b of document.querySelectorAll("#orbit-pad button")) {
+  const d = Number(b.dataset.spin);
+  b.addEventListener("pointerdown", (e) => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); room?.spin?.(d); });
+  for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(ev, () => room?.spin?.(0));
+  b.addEventListener("contextmenu", (e) => e.preventDefault());
+}
 $("#cool-btn").addEventListener("click", () => {
   room.setView(room.getView() === "cooling" ? "board" : "cooling");
   syncViewButtons();
