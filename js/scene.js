@@ -6,8 +6,9 @@ import { BOARD_W, BOARD_H, parseBlocks, layoutBoard, drawBoard } from "./board.j
 import { makeExitDoor } from "./exitdoor.js";
 import { createWalker } from "./walker.js";
 import { attachGestures } from "./gestures.js";
+import { addNetworkLab } from "./netlab3d.js";
 
-export function createClassroom(container, { onExit, onViewChange } = {}) {
+export function createClassroom(container, { onExit, onViewChange, onLaptopClick, network = false } = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
@@ -122,10 +123,13 @@ export function createClassroom(container, { onExit, onViewChange } = {}) {
       k++;
     }
   }
+  // Lab jaringan: rak router/switch dan meja praktik berisi PC + laptop
+  const netlab = network ? addNetworkLab(scene) : null;
   // Avatar sendiri bisa berjalan di dalam kelas
   const walker = createWalker({
     bounds: { x0: -6.6, x1: 6.6, z0: -3.55, z1: 6.6 },
     obstacles: [
+      ...(netlab ? netlab.obstacles : []),
       ...seats.map((st) => ({ x0: st.pos.x - 0.62, x1: st.pos.x + 0.62, z0: st.pos.z - 0.92, z1: st.pos.z - 0.2 })),
       { x0: 4.0, x1: 5.8, z0: -2.9, z1: -1.9 },
       { x0: -5.0, x1: -4.2, z0: -3.4, z1: -2.6 },
@@ -153,8 +157,9 @@ export function createClassroom(container, { onExit, onViewChange } = {}) {
     const r = el.getBoundingClientRect();
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
-    const hit = ray.intersectObjects([...exitDoor.hits, floor], false)[0];
+    const hit = ray.intersectObjects([...exitDoor.hits, ...(netlab ? netlab.hits : []), floor], false)[0];
     if (!hit) return null;
+    if (hit.object.userData.laptop || hit.object.userData.netdev) return { lab: hit.object.userData.netdev || "laptop" };
     return hit.object.userData.exit ? { exit: true } : { floor: hit.point };
   }
   function pickExit(e) { return !!pickAt(e)?.exit; }
@@ -173,7 +178,8 @@ export function createClassroom(container, { onExit, onViewChange } = {}) {
   el.addEventListener("pointerup", (e) => {
     if (!drag || drag.moved) return;
     const h = pickAt(e);
-    if (h?.exit) {
+    if (h?.lab) onLaptopClick?.(h.lab === "laptop" ? null : h.lab);
+    else if (h?.exit) {
       if (walker.canWalk) { walker.walkToDoor(); goWalk(); } else onExit?.();
     } else if (h?.floor && walker.canWalk) { walker.walkTo(h.floor); goWalk(); }
   });
@@ -188,9 +194,9 @@ export function createClassroom(container, { onExit, onViewChange } = {}) {
     if (!running) return;
     if (!drag) {
       if (e.target === el) {
-        const over = pickExit(e);
-        exitDoor.setHover(over);
-        el.style.cursor = over ? "pointer" : "grab";
+        const h = pickAt(e);
+        exitDoor.setHover(!!h?.exit);
+        el.style.cursor = h?.exit || h?.lab ? "pointer" : "grab";
       }
       return;
     }
@@ -243,6 +249,12 @@ export function createClassroom(container, { onExit, onViewChange } = {}) {
       const z = Math.min(BZ + dist, 6.4);
       camTarget.set(yaw * 6, BY + pitch * 1.5, z);
       lookTarget.set(yaw * 6, BY + pitch * 1.5, BZ);
+    } else if (view === "laptop" && netlab) {
+      camTarget.set(3.3 + yaw * 2, 2.3 + pitch * 2, 4.9);
+      lookTarget.set(6.0, 1.0, 2.6);
+    } else if (view === "rack" && netlab) {
+      camTarget.set(3.9 + yaw * 1.5, 1.75 + pitch * 2, 1.2);
+      lookTarget.set(6.3, 1.25, 1.0);
     } else {
       const r = 8.2;
       camTarget.set(Math.sin(yaw) * r, 3.4 + pitch * 4, 4.8 + Math.cos(yaw) * (r - 4.8));
@@ -252,6 +264,7 @@ export function createClassroom(container, { onExit, onViewChange } = {}) {
     curLook.lerp(lookTarget, 0.1);
     camera.lookAt(curLook);
     exitDoor.update(t);
+    netlab?.update(t);
 
     const tu = teacher.userData;
     const talking = now < talkingUntil;
@@ -287,6 +300,9 @@ export function createClassroom(container, { onExit, onViewChange } = {}) {
   tick();
 
   return {
+    kind: network ? "netlab" : "classroom",
+    setPractice(state) { netlab?.setPractice(state); },
+    hasFocusRacks() { return !!netlab; },
     pause() { running = false; },
     resume() { running = true; resize(); },
     // Tulis materi di papan. Mengembalikan jumlah halaman papan.

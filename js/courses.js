@@ -4,6 +4,19 @@ import { analyze, peerMap } from "./hardware.js";
 // isi (HTML sederhana), dan kuis singkat. Materi berikutnya terbuka setelah
 // kuis materi sebelumnya dijawab benar.
 
+
+// ---------- Bantuan pengecekan praktikum Jaringan Komputer ----------
+// s = status simulator jaringan, s.$ = API simulator (lihat js/netsim.js)
+const linkBetween = (s, a, b, cable) => s.links.find((l) => ((l.a.dev === a && l.b.dev === b) || (l.a.dev === b && l.b.dev === a)) && (!cable || l.cable === cable) && s.$.cableOk(l));
+const linked = (s, a, b, cable) => !!linkBetween(s, a, b, cable);
+const linkedPort = (s, a, pa, b, pb) => s.links.some((l) => s.$.cableOk(l) && [[l.a, l.b], [l.b, l.a]].some(([x, y]) => x.dev === a && x.port === pa && y.dev === b && (!pb || y.port === pb)));
+const pcIp = (s, pc, ip) => s.devices[pc].ip === ip && s.devices[pc].mask === "255.255.255.0";
+const ifIp = (s, d, i, ip, mask) => s.devices[d].ifaces[i]?.ip === ip && s.devices[d].ifaces[i]?.mask === mask;
+const ifUp = (s, d, i, ip, mask) => ifIp(s, d, i, ip, mask) && s.$.portState(d, i) === "up";
+const hasRoute = (s, r, net, type) => s.$.routes(r).some((x) => x.net === net && x.type[0] === type);
+const pcVlan = (s, pc) => { const p = s.$.peerOf(pc, "Fa0"); const i = p && s.devices[p.dev].ifaces[p.port]; return i && i.mode !== "trunk" ? i.vlan : null; };
+const sub = (s, name, vlan, ip) => { const i = s.devices.R1.ifaces[name]; return !!i && i.encap === vlan && i.ip === ip && i.mask === "255.255.255.0" && !i.shutdown; };
+
 export const COURSES = [
   {
     id: "cloud-computing",
@@ -458,13 +471,273 @@ print(luas_persegi(5))   # 25</pre>
       },
     ],
   },
+  {
+    id: "jaringan-komputer",
+    title: "Jaringan Komputer",
+    code: "JK302",
+    teacher: "Bu Arisa",
+    color: "#0369a1",
+    // Ruang 3D: kelas dengan rak router/switch dan meja praktik (simulator jaringan di laptop)
+    room: "netlab",
+    description:
+      "Belajar jaringan komputer dari kabel sampai routing, lalu praktik merangkai kabel dan mengonfigurasi router & switch ala Cisco lewat laptop di lab jaringan.",
+    resetText: "Semua kabel dicabut, dan semua konfigurasi PC, switch, serta router kembali ke kondisi pabrik.",
+    // Praktikum: dikerjakan di Simulator Jaringan (laptop di meja praktik). Urutan lab
+    // mengikuti alur CCNA dasar. Pengecekan otomatis memakai s.$ (API simulator).
+    practicums: [
+      {
+        title: "Merangkai LAN Sederhana",
+        after: 2,
+        say: "Praktikum pertama: merangkai jaringan lokal. Sambungkan dua PC ke switch dengan kabel yang tepat, beri alamat IP, lalu uji dengan ping. Buka laptop di meja praktik.",
+        intro: "Rangkai LAN dengan satu switch dan dua PC. Pilih jenis kabel di toolbar, klik perangkat pertama lalu pilih port, kemudian klik perangkat kedua.",
+        steps: [
+          { text: "Sambungkan <b>PC1</b> dan <b>PC2</b> ke <b>SW1</b> dengan kabel yang tepat (PC ke switch = <i>straight-through</i>)", check: (s) => linked(s, "PC1", "SW1") && linked(s, "PC2", "SW1") },
+          { text: "Atur IP <b>PC1</b> = <code>192.168.1.10</code> dan <b>PC2</b> = <code>192.168.1.11</code>, mask <code>255.255.255.0</code> (Desktop → IP Configuration)", dev: "PC1", tab: "ip", check: (s) => pcIp(s, "PC1", "192.168.1.10") && pcIp(s, "PC2", "192.168.1.11") },
+          { text: "Dari Command Prompt PC1, jalankan <code>ping 192.168.1.11</code> sampai mendapat <i>Reply</i>", dev: "PC1", tab: "cmd", check: (s) => s.$.pinged("PC1", "192.168.1.11") },
+        ],
+      },
+      {
+        title: "Konfigurasi Dasar Router",
+        after: 5,
+        say: "Sekarang kita mengonfigurasi router lewat CLI. Ingat urutannya: enable, configure terminal, lalu konfigurasi, dan jangan lupa disimpan.",
+        intro: "Hubungkan router R1 ke LAN, lalu konfigurasi dasar: nama, password, alamat IP interface, dan simpan konfigurasi.",
+        steps: [
+          { text: "Pasang kabel <b>console</b> dari <b>PC1 RS232</b> ke <b>R1 Console</b> (cara admin mengakses router pertama kali)", check: (s) => linked(s, "PC1", "R1", "console") },
+          { text: "Sambungkan <b>R1 Gi0/0</b> ke <b>SW1</b> (router ke switch = <i>straight-through</i>)", check: (s) => linkedPort(s, "R1", "Gi0/0", "SW1") },
+          { text: "Di CLI R1: <code>hostname R1</code>, <code>enable secret …</code>, dan password <code>line console 0</code> + <code>login</code>", dev: "R1", check: (s) => { const d = s.devices.R1; return d.hostname === "R1" && !!d.enableSecret && !!d.consolePassword && d.consoleLogin; } },
+          { text: "Beri <b>Gi0/0</b> alamat <code>192.168.1.1 255.255.255.0</code> lalu <code>no shutdown</code>", dev: "R1", check: (s) => ifIp(s, "R1", "Gi0/0", "192.168.1.1", "255.255.255.0") && !s.devices.R1.ifaces["Gi0/0"].shutdown },
+          { text: "Isi <b>default gateway</b> PC1 dan PC2 = <code>192.168.1.1</code>, lalu dari PC1 <code>ping 192.168.1.1</code>", dev: "PC1", tab: "ip", check: (s) => s.devices.PC1.gw === "192.168.1.1" && s.devices.PC2.gw === "192.168.1.1" && s.$.pinged("PC1", "192.168.1.1") },
+          { text: "Simpan konfigurasi: <code>copy running-config startup-config</code>", dev: "R1", check: (s) => s.$.isSaved("R1") },
+        ],
+      },
+      {
+        title: "Remote Akses: Telnet & SSH",
+        after: 5,
+        say: "Admin jaringan jarang datang ke ruang server. Mereka masuk ke router dari jauh lewat Telnet atau SSH. SSH lebih aman karena terenkripsi.",
+        intro: "Siapkan akses jarak jauh ke R1. Mulai dengan Telnet, lalu ganti ke SSH yang terenkripsi.",
+        steps: [
+          { text: "Di R1: <code>line vty 0 4</code>, beri <code>password</code> dan <code>login</code>", dev: "R1", check: (s) => !!s.devices.R1.vtyPassword || s.devices.R1.vtyLogin === "local" },
+          { text: "Dari PC2 jalankan <code>telnet 192.168.1.1</code> dan login sampai muncul prompt <code>R1&gt;</code>", dev: "PC2", tab: "cmd", check: (s) => s.$.did("telnet", "PC2", "192.168.1.1") },
+          { text: "Siapkan SSH: <code>ip domain-name lab.local</code>, <code>username admin secret …</code>, <code>crypto key generate rsa</code>, lalu di vty: <code>login local</code> dan <code>transport input ssh</code>", dev: "R1", check: (s) => { const d = s.devices.R1; return d.rsa && Object.keys(d.users).length > 0 && d.vtyLogin === "local" && d.vtyTransport === "ssh"; } },
+          { text: "Dari PC1: <code>ssh -l admin 192.168.1.1</code> dan login", dev: "PC1", tab: "cmd", check: (s) => s.$.did("ssh", "PC1", "192.168.1.1") },
+          { text: "Simpan konfigurasi R1", dev: "R1", check: (s) => s.$.isSaved("R1") },
+        ],
+      },
+      {
+        title: "Routing Statis",
+        after: 6,
+        say: "Router hanya tahu jaringan yang terhubung langsung. Untuk jaringan lain, kita harus memberi tahu jalannya. Itulah routing statis.",
+        intro: "Tambahkan jaringan kedua (LAN2 = 192.168.2.0/24) di belakang R2, sambungkan R1–R2 lewat kabel serial, lalu buat rute statis di kedua router.",
+        steps: [
+          { text: "Kabel <b>serial</b> R1 <code>Se0/0/0</code> ↔ R2 <code>Se0/0/0</code>; <b>R2 Gi0/0</b> ↔ <b>SW2</b>; <b>PC3</b> ↔ <b>SW2</b>", check: (s) => linkedPort(s, "R1", "Se0/0/0", "R2", "Se0/0/0") && linkedPort(s, "R2", "Gi0/0", "SW2") && linked(s, "PC3", "SW2") },
+          { text: "IP serial: R1 <code>10.0.0.1/30</code>, R2 <code>10.0.0.2/30</code> (<code>255.255.255.252</code>), keduanya <code>no shutdown</code>", dev: "R2", check: (s) => ifUp(s, "R1", "Se0/0/0", "10.0.0.1", "255.255.255.252") && ifUp(s, "R2", "Se0/0/0", "10.0.0.2", "255.255.255.252") },
+          { text: "R2 Gi0/0 = <code>192.168.2.1/24</code>; PC3 = <code>192.168.2.10</code>, gateway <code>192.168.2.1</code>", dev: "PC3", tab: "ip", check: (s) => ifUp(s, "R2", "Gi0/0", "192.168.2.1", "255.255.255.0") && pcIp(s, "PC3", "192.168.2.10") && s.devices.PC3.gw === "192.168.2.1" },
+          { text: "Rute statis: di R1 <code>ip route 192.168.2.0 255.255.255.0 10.0.0.2</code>, di R2 ke <code>192.168.1.0/24</code> lewat <code>10.0.0.1</code>", dev: "R1", check: (s) => hasRoute(s, "R1", "192.168.2.0", "S") && hasRoute(s, "R2", "192.168.1.0", "S") },
+          { text: "Dari PC1: <code>ping 192.168.2.10</code> berhasil (coba juga <code>tracert</code>)", dev: "PC1", tab: "cmd", check: (s) => s.$.pinged("PC1", "192.168.2.10") },
+        ],
+      },
+      {
+        title: "Routing Dinamis OSPF",
+        after: 6,
+        say: "Bayangkan ratusan router. Menulis rute statis satu per satu tidak mungkin. Dengan OSPF, router saling berkenalan dan bertukar informasi rute secara otomatis.",
+        intro: "Tambahkan R3 dengan LAN3 (192.168.3.0/24, PC4 langsung ke router). Ganti rute statis dengan OSPF area 0 di ketiga router.",
+        steps: [
+          { text: "Kabel serial R2 <code>Se0/0/1</code> ↔ R3 <code>Se0/0/0</code>; PC4 langsung ke <b>R3 Gi0/0</b> (PC ke router = <i>crossover</i>)", check: (s) => linkedPort(s, "R2", "Se0/0/1", "R3", "Se0/0/0") && linkedPort(s, "R3", "Gi0/0", "PC4") },
+          { text: "IP: R2 Se0/0/1 <code>10.0.0.5/30</code>, R3 Se0/0/0 <code>10.0.0.6/30</code>, R3 Gi0/0 <code>192.168.3.1/24</code>, PC4 <code>192.168.3.10</code> gw <code>192.168.3.1</code>", dev: "R3", check: (s) => ifUp(s, "R2", "Se0/0/1", "10.0.0.5", "255.255.255.252") && ifUp(s, "R3", "Se0/0/0", "10.0.0.6", "255.255.255.252") && ifUp(s, "R3", "Gi0/0", "192.168.3.1", "255.255.255.0") && pcIp(s, "PC4", "192.168.3.10") && s.devices.PC4.gw === "192.168.3.1" },
+          { text: "Hapus rute statis di R1 dan R2 (<code>no ip route …</code>)", dev: "R1", check: (s) => !s.devices.R1.routes.length && !s.devices.R2.routes.length },
+          { text: "Aktifkan <code>router ospf 1</code> di R1, R2, R3 dan iklankan semua jaringannya ke <code>area 0</code> (cek: <code>show ip ospf neighbor</code>)", dev: "R2", check: (s) => s.$.neighbors("R2", "ospf").length >= 2 && hasRoute(s, "R1", "192.168.3.0", "O") && hasRoute(s, "R3", "192.168.1.0", "O") },
+          { text: "Dari PC1: <code>ping 192.168.3.10</code> berhasil", dev: "PC1", tab: "cmd", check: (s) => s.$.pinged("PC1", "192.168.3.10") },
+        ],
+      },
+      {
+        title: "VLAN & Trunk",
+        after: 7,
+        say: "Satu switch bisa dibagi menjadi beberapa jaringan terpisah dengan VLAN. Hari ini kita memisahkan jaringan staf dan tamu.",
+        intro: "Buat VLAN 10 (STAFF, 192.168.10.0/24) dan VLAN 20 (TAMU, 192.168.20.0/24) di SW1 dan SW2, lalu hubungkan kedua switch dengan trunk. PC4 dipindah dari R3 ke SW2.",
+        steps: [
+          { text: "Buat <code>vlan 10</code> (name STAFF) dan <code>vlan 20</code> (name TAMU) di <b>SW1</b> dan <b>SW2</b>", dev: "SW1", check: (s) => ["SW1", "SW2"].every((sw) => s.devices[sw].vlans[10] && s.devices[sw].vlans[20]) },
+          { text: "Pindahkan PC4 ke <b>SW2</b>. Hubungkan PC1, PC2 ke SW1 dan PC3, PC4 ke SW2", check: (s) => linked(s, "PC1", "SW1") && linked(s, "PC2", "SW1") && linked(s, "PC3", "SW2") && linked(s, "PC4", "SW2") },
+          { text: "Port akses: PC1 & PC3 di <b>VLAN 10</b>, PC2 & PC4 di <b>VLAN 20</b> (<code>switchport mode access</code>, <code>switchport access vlan …</code>)", dev: "SW1", check: (s) => pcVlan(s, "PC1") === 10 && pcVlan(s, "PC3") === 10 && pcVlan(s, "PC2") === 20 && pcVlan(s, "PC4") === 20 },
+          { text: "Sambungkan SW1 <code>Gi0/1</code> ↔ SW2 <code>Gi0/1</code> (switch ke switch = <i>crossover</i>) dan jadikan <code>switchport mode trunk</code> di kedua sisi", dev: "SW2", check: (s) => linkedPort(s, "SW1", "Gi0/1", "SW2", "Gi0/1") && s.devices.SW1.ifaces["Gi0/1"].mode === "trunk" && s.devices.SW2.ifaces["Gi0/1"].mode === "trunk" },
+          { text: "IP baru: PC1 <code>192.168.10.11</code>, PC3 <code>192.168.10.13</code>, PC2 <code>192.168.20.12</code>, PC4 <code>192.168.20.14</code> (mask /24)", dev: "PC1", tab: "ip", check: (s) => pcIp(s, "PC1", "192.168.10.11") && pcIp(s, "PC3", "192.168.10.13") && pcIp(s, "PC2", "192.168.20.12") && pcIp(s, "PC4", "192.168.20.14") },
+          { text: "Uji: PC1 <code>ping 192.168.10.13</code> berhasil, sedangkan PC1 <code>ping 192.168.20.12</code> gagal karena beda VLAN", dev: "PC1", tab: "cmd", check: (s) => s.$.pinged("PC1", "192.168.10.13") && s.pings.some((p) => p.from === "PC1" && p.to === "192.168.20.12" && !p.ok) },
+        ],
+      },
+      {
+        title: "Inter-VLAN Routing (Router-on-a-Stick)",
+        after: 7,
+        say: "VLAN memisahkan jaringan, tetapi kadang staf dan tamu tetap perlu berkomunikasi. Router menjembatani antar-VLAN lewat satu kabel trunk, disebut router-on-a-stick.",
+        intro: "Gunakan R1 sebagai router antar-VLAN. Satu kabel trunk dari SW1 ke R1 Gi0/0 membawa VLAN 10 dan 20, dan setiap VLAN punya subinterface sendiri.",
+        steps: [
+          { text: "Pastikan <b>R1 Gi0/0</b> tersambung ke SW1 dan port SW1 itu dijadikan <code>switchport mode trunk</code>", dev: "SW1", check: (s) => { const p = s.$.peerOf("R1", "Gi0/0"); return !!p && p.dev === "SW1" && s.$.portState("R1", "Gi0/0") !== "bad" && s.devices.SW1.ifaces[p.port]?.mode === "trunk"; } },
+          { text: "Di R1: <code>interface g0/0</code> → <code>no shutdown</code>; <code>interface g0/0.10</code> → <code>encapsulation dot1Q 10</code>, <code>ip address 192.168.10.1 255.255.255.0</code>", dev: "R1", check: (s) => !s.devices.R1.ifaces["Gi0/0"].shutdown && sub(s, "Gi0/0.10", 10, "192.168.10.1") },
+          { text: "Subinterface <code>g0/0.20</code>: <code>encapsulation dot1Q 20</code>, <code>ip address 192.168.20.1 255.255.255.0</code>", dev: "R1", check: (s) => sub(s, "Gi0/0.20", 20, "192.168.20.1") },
+          { text: "Gateway PC: PC1 & PC3 = <code>192.168.10.1</code>, PC2 & PC4 = <code>192.168.20.1</code>", dev: "PC2", tab: "ip", check: (s) => s.devices.PC1.gw === "192.168.10.1" && s.devices.PC3.gw === "192.168.10.1" && s.devices.PC2.gw === "192.168.20.1" && s.devices.PC4.gw === "192.168.20.1" },
+          { text: "Uji: PC1 <code>ping 192.168.20.14</code> (PC4, beda VLAN) sekarang berhasil", dev: "PC1", tab: "cmd", check: (s) => s.$.pinged("PC1", "192.168.20.14") },
+        ],
+      },
+      {
+        title: "Layanan Jaringan: DHCP & ACL",
+        after: 8,
+        say: "Praktikum terakhir. Router bisa membagikan alamat IP otomatis dengan DHCP dan menyaring lalu lintas dengan ACL.",
+        intro: "Jadikan R1 server DHCP untuk VLAN 10, lalu buat ACL standar agar jaringan TAMU (VLAN 20) tidak bisa mengakses jaringan STAFF (VLAN 10).",
+        steps: [
+          { text: "Di R1: <code>ip dhcp excluded-address 192.168.10.1 192.168.10.10</code>, lalu <code>ip dhcp pool STAFF</code> dengan <code>network 192.168.10.0 255.255.255.0</code> dan <code>default-router 192.168.10.1</code>", dev: "R1", check: (s) => Object.values(s.devices.R1.dhcpPools).some((p) => p.net === "192.168.10.0" && p.mask === "255.255.255.0" && p.gw === "192.168.10.1") && s.devices.R1.dhcpExcluded.length > 0 },
+          { text: "Ubah <b>PC3</b> ke <b>DHCP</b> (IP Configuration) sampai mendapat alamat 192.168.10.x", dev: "PC3", tab: "ip", check: (s) => { const d = s.devices.PC3; return d.dhcp && /^192\.168\.10\.\d+$/.test(d.ip) && Object.values(s.leases).some((l) => Object.values(l).includes("PC3")); } },
+          { text: "ACL standar di R1: <code>access-list 10 deny 192.168.20.0 0.0.0.255</code>, <code>access-list 10 permit any</code>, pasang di <code>g0/0.10</code> dengan <code>ip access-group 10 out</code>", dev: "R1", check: (s) => { const r = s.devices.R1.acls["10"]; const i = s.devices.R1.ifaces["Gi0/0.10"]; return !!r && r.some((x) => x.action === "deny" && x.src === "192.168.20.0") && r.some((x) => x.action === "permit" && x.src === "any") && i?.aclOut === "10"; } },
+          { text: "Uji: PC2 (TAMU) <code>ping 192.168.10.11</code> harus <b>gagal</b>", dev: "PC2", tab: "cmd", check: (s) => s.pings.some((p) => p.from === "PC2" && p.to === "192.168.10.11" && !p.ok) && !s.$.ping("PC2", "192.168.10.11").ok && !!s.devices.R1.acls["10"] },
+          { text: "Uji: PC3 (DHCP) <code>ping 192.168.10.11</code> tetap <b>berhasil</b>", dev: "PC3", tab: "cmd", check: (s) => s.$.pinged("PC3", "192.168.10.11") },
+        ],
+      },
+    ],
+    modules: [
+      {
+        title: "Konsep Jaringan & Model OSI/TCP-IP",
+        say: "Selamat datang di Network Operation Center. Kita mulai dari dasar: apa itu jaringan komputer dan bagaimana data berjalan berlapis-lapis.",
+        body: `
+          <p><b>Jaringan komputer</b> adalah kumpulan perangkat yang saling terhubung untuk berbagi data dan sumber daya. Berdasarkan cakupannya: <b>LAN</b> (satu gedung), <b>MAN</b> (satu kota), dan <b>WAN</b> (antarkota, misalnya internet).</p>
+          <p><b>Model OSI</b> membagi komunikasi menjadi 7 lapisan: 7 Application, 6 Presentation, 5 Session, 4 Transport, 3 Network, 2 Data Link, 1 Physical.</p>
+          <p><b>Model TCP/IP</b> lebih ringkas: Application, Transport (TCP/UDP), Internet (IP), Network Access.</p>
+          <ul>
+            <li>Lapisan 1: kabel dan sinyal. Lapisan 2: <b>alamat MAC</b> dan switch.</li>
+            <li>Lapisan 3: <b>alamat IP</b> dan router. Lapisan 4: <b>port</b> (TCP andal, UDP cepat).</li>
+          </ul>
+          <p>Saat dikirim, data dibungkus lapis demi lapis (<b>enkapsulasi</b>): segment → packet → frame → bit.</p>`,
+        quiz: { q: "Perangkat yang bekerja di lapisan 3 (Network) dan memakai alamat IP untuk meneruskan paket adalah…", options: ["Hub", "Switch", "Router", "Kabel UTP"], answer: 2 },
+      },
+      {
+        title: "Media & Kabel Jaringan",
+        say: "Sebelum konfigurasi, jaringan harus tersambung dengan benar. Salah memilih kabel membuat lampu port tetap mati.",
+        body: `
+          <p>Kabel <b>UTP</b> (Cat5e/Cat6) dengan konektor <b>RJ45</b> adalah media paling umum di LAN. Susunan warnanya mengikuti standar <b>T568A</b> dan <b>T568B</b>.</p>
+          <ul>
+            <li><b>Straight-through</b> (B–B): menghubungkan perangkat <i>berbeda kelompok</i>: PC ↔ switch, router ↔ switch.</li>
+            <li><b>Crossover</b> (A–B): menghubungkan perangkat <i>sekelompok</i>: switch ↔ switch, PC ↔ PC, PC ↔ router, router ↔ router.</li>
+            <li><b>Console / rollover</b>: dari port RS232/USB laptop ke port <i>Console</i> router/switch untuk konfigurasi awal.</li>
+            <li><b>Serial</b>: menghubungkan dua router lewat link WAN.</li>
+            <li><b>Fiber optik</b>: jarak jauh dan kecepatan tinggi, kebal gangguan listrik.</li>
+          </ul>
+          <p>Banyak perangkat modern punya <b>Auto-MDIX</b> sehingga tidak terlalu peduli jenis kabel. Namun di lab ini kita berlatih memilih kabel yang benar.</p>`,
+        quiz: { q: "Kabel yang tepat untuk menghubungkan switch ke switch adalah…", options: ["Straight-through", "Crossover", "Console", "Serial"], answer: 1 },
+      },
+      {
+        title: "Ethernet & Cara Kerja Switch",
+        say: "Switch adalah jantung LAN. Ia belajar siapa terhubung di port mana, lalu mengirim frame hanya ke port yang tepat.",
+        body: `
+          <p><b>Ethernet</b> mengirim data dalam bentuk <b>frame</b> yang berisi MAC tujuan, MAC sumber, dan data. Alamat MAC 48 bit, contoh <code>0001.4296.A1B2</code>.</p>
+          <p><b>Switch</b> bekerja di lapisan 2:</p>
+          <ol>
+            <li><b>Learning</b>: mencatat MAC sumber dan port asalnya di <b>MAC address table</b>.</li>
+            <li><b>Forwarding</b>: bila MAC tujuan dikenal, frame dikirim hanya ke port itu.</li>
+            <li><b>Flooding</b>: bila belum dikenal atau broadcast, frame dikirim ke semua port lain.</li>
+          </ol>
+          <p>Semua perangkat yang menerima broadcast yang sama berada dalam satu <b>broadcast domain</b>. Router memisahkan broadcast domain. <b>ARP</b> dipakai untuk mencari MAC dari sebuah alamat IP.</p>`,
+        quiz: { q: "Apa yang dilakukan switch bila MAC tujuan sebuah frame belum ada di tabelnya?", options: ["Membuang frame", "Mengirim ke semua port lain (flooding)", "Mengirim ke router", "Mengubah alamat IP"], answer: 1 },
+      },
+      {
+        title: "Alamat IP & Subnetting",
+        say: "Setiap perangkat di jaringan butuh alamat. Kita belajar membaca alamat IP, subnet mask, dan membagi jaringan menjadi subnet.",
+        body: `
+          <p><b>IPv4</b> terdiri dari 32 bit, ditulis 4 oktet: <code>192.168.1.10</code>. <b>Subnet mask</b> menunjukkan bagian jaringan: <code>255.255.255.0</code> = <code>/24</code>.</p>
+          <ul>
+            <li><b>Network address</b>: host bit semua 0, mis. <code>192.168.1.0</code>.</li>
+            <li><b>Broadcast</b>: host bit semua 1, mis. <code>192.168.1.255</code>.</li>
+            <li>Jumlah host = 2<sup>host bit</sup> − 2. Contoh /24 = 254 host, /30 = 2 host (cocok untuk link antar-router).</li>
+          </ul>
+          <p>IP privat: <code>10.0.0.0/8</code>, <code>172.16.0.0/12</code>, <code>192.168.0.0/16</code>.</p>
+          <p><b>Default gateway</b> adalah alamat router di jaringan lokal, tempat PC mengirim paket ke jaringan lain. Dua PC hanya bisa langsung berkomunikasi bila berada di subnet yang sama.</p>`,
+        quiz: { q: "Berapa jumlah host yang bisa dipakai pada subnet /30 (255.255.255.252)?", options: ["2", "4", "30", "254"], answer: 0 },
+      },
+      {
+        title: "Dasar Cisco IOS",
+        say: "Router dan switch Cisco dikonfigurasi lewat baris perintah IOS. Kunci utamanya adalah memahami mode-mode CLI.",
+        body: `
+          <p>Mode CLI Cisco IOS:</p>
+          <ul>
+            <li><code>Router&gt;</code> <b>user EXEC</b>: hanya melihat. Ketik <code>enable</code>.</li>
+            <li><code>Router#</code> <b>privileged EXEC</b>: show, ping, simpan. Ketik <code>configure terminal</code>.</li>
+            <li><code>Router(config)#</code> <b>global config</b>: <code>hostname</code>, <code>enable secret</code>, <code>interface</code>, <code>line</code>.</li>
+            <li><code>Router(config-if)#</code> <b>interface config</b>: <code>ip address</code>, <code>no shutdown</code>.</li>
+          </ul>
+<pre>enable
+configure terminal
+hostname R1
+enable secret rahasia
+interface g0/0
+ ip address 192.168.1.1 255.255.255.0
+ no shutdown
+end
+copy running-config startup-config</pre>
+          <p><b>running-config</b> ada di RAM (hilang saat mati), <b>startup-config</b> di NVRAM. Perintah bisa disingkat (<code>conf t</code>, <code>sh ip int br</code>) dan <code>?</code> menampilkan bantuan. Untuk akses jarak jauh dipakai <b>Telnet</b> (tidak terenkripsi) atau <b>SSH</b> (terenkripsi).</p>`,
+        quiz: { q: "Perintah untuk menyimpan konfigurasi agar tidak hilang saat router dinyalakan ulang adalah…", options: ["show running-config", "copy running-config startup-config", "no shutdown", "enable secret"], answer: 1 },
+      },
+      {
+        title: "Routing Statis & Dinamis",
+        say: "Router meneruskan paket berdasarkan tabel routing. Isinya bisa kita tulis manual, atau dipelajari otomatis dengan protokol routing.",
+        body: `
+          <p><b>Tabel routing</b> (<code>show ip route</code>) berisi jaringan tujuan dan arah keluarnya. Kode: <b>C</b> connected, <b>S</b> static, <b>O</b> OSPF, <b>R</b> RIP.</p>
+          <p><b>Routing statis</b> ditulis admin:</p>
+<pre>ip route 192.168.2.0 255.255.255.0 10.0.0.2
+ip route 0.0.0.0 0.0.0.0 10.0.0.2   ! default route</pre>
+          <p><b>Routing dinamis</b>: router bertukar informasi rute.</p>
+          <ul>
+            <li><b>RIPv2</b>: distance vector, metrik hop count (maks 15).</li>
+            <li><b>OSPF</b>: link state, metrik cost, cepat konvergen, memakai <b>area</b> (area 0 = backbone).</li>
+            <li><b>EIGRP</b>: buatan Cisco, gabungan keduanya.</li>
+          </ul>
+<pre>router ospf 1
+ network 192.168.1.0 0.0.0.255 area 0
+ network 10.0.0.0 0.0.0.3 area 0</pre>
+          <p>Bila ada beberapa sumber rute, router memilih <b>administrative distance</b> terkecil: connected 0, static 1, OSPF 110, RIP 120.</p>`,
+        quiz: { q: "Pada OSPF, wildcard mask untuk jaringan 192.168.1.0/24 adalah…", options: ["255.255.255.0", "0.0.0.255", "0.0.0.0", "255.255.255.255"], answer: 1 },
+      },
+      {
+        title: "VLAN & Trunking",
+        say: "VLAN membagi satu switch fisik menjadi beberapa jaringan logis. Lebih aman, lebih rapi, dan broadcast tidak menyebar ke mana-mana.",
+        body: `
+          <p><b>VLAN</b> (Virtual LAN) memisahkan broadcast domain di lapisan 2. Contoh: VLAN 10 untuk staf, VLAN 20 untuk tamu. Perangkat beda VLAN tidak bisa berkomunikasi tanpa router.</p>
+<pre>vlan 10
+ name STAFF
+interface fa0/1
+ switchport mode access
+ switchport access vlan 10</pre>
+          <ul>
+            <li><b>Access port</b>: membawa satu VLAN, untuk PC.</li>
+            <li><b>Trunk port</b>: membawa banyak VLAN antar-switch, setiap frame diberi <b>tag 802.1Q</b>. Frame VLAN native (default VLAN 1) tidak diberi tag.</li>
+          </ul>
+          <p><b>Inter-VLAN routing</b> dengan <b>router-on-a-stick</b>: satu port router dibagi menjadi subinterface, misalnya <code>g0/0.10</code> dengan <code>encapsulation dot1Q 10</code>, dan masing-masing menjadi gateway VLAN-nya. Cek dengan <code>show vlan brief</code> dan <code>show interfaces trunk</code>.</p>`,
+        quiz: { q: "Port switch yang membawa beberapa VLAN sekaligus ke switch lain disebut…", options: ["Access port", "Trunk port", "Console port", "Serial port"], answer: 1 },
+      },
+      {
+        title: "Layanan Jaringan: DHCP, NAT & ACL",
+        say: "Materi terakhir: layanan yang membuat jaringan praktis dan aman, yaitu DHCP, NAT, dan ACL.",
+        body: `
+          <ul>
+            <li><b>DHCP</b> membagikan IP, mask, gateway, dan DNS secara otomatis. Prosesnya <b>DORA</b>: Discover, Offer, Request, Acknowledge.</li>
+          </ul>
+<pre>ip dhcp excluded-address 192.168.10.1 192.168.10.10
+ip dhcp pool STAFF
+ network 192.168.10.0 255.255.255.0
+ default-router 192.168.10.1</pre>
+          <ul>
+            <li><b>NAT</b> menerjemahkan IP privat ke IP publik agar bisa ke internet. <b>PAT</b> (overload) membuat banyak PC berbagi satu IP publik.</li>
+            <li><b>ACL</b> menyaring paket. <b>Standar</b> (1–99) hanya melihat IP sumber, pasang dekat tujuan. <b>Extended</b> (100–199) melihat sumber, tujuan, protokol, dan port, pasang dekat sumber.</li>
+          </ul>
+<pre>access-list 10 deny 192.168.20.0 0.0.0.255
+access-list 10 permit any
+interface g0/0.10
+ ip access-group 10 out</pre>
+          <p>Di akhir setiap ACL ada <b>deny any</b> implisit, jadi jangan lupa aturan <code>permit</code>.</p>`,
+        quiz: { q: "Mengapa ACL di atas memerlukan baris 'access-list 10 permit any'?", options: ["Agar DHCP aktif", "Karena di akhir ACL ada deny any implisit", "Agar VLAN terbentuk", "Untuk menyimpan konfigurasi"], answer: 1 },
+      },
+    ],
+  },
   // Kelas berikut masih contoh nama (belum ada materi). Hapus "comingSoon"
   // dan isi "modules" untuk membukanya.
   ...[
     ["struktur-data", "Struktur Data", "SD201", "#0f9b8e"],
     ["basis-data", "Basis Data", "BD202", "#c2410c"],
     ["pemrograman-web", "Pemrograman Web", "PW301", "#7c3aed"],
-    ["jaringan-komputer", "Jaringan Komputer", "JK302", "#0369a1"],
     ["kecerdasan-buatan", "Kecerdasan Buatan", "AI401", "#be185d"],
   ].map(([id, title, code, color]) => ({
     id, title, code, color, teacher: "Bu Arisa", comingSoon: true,

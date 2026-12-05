@@ -465,3 +465,53 @@ input::placeholder, textarea::placeholder { color: #94a3b8 !important; -webkit-t
 .lab-pad button { font-size: 1.05rem; }
 @media (max-width: 720px) { .lab-pad { bottom: auto; top: 52%; transform: translateY(-50%); right: 8px; grid-template-columns: repeat(3, 36px); grid-template-rows: 36px 36px; } }
 @media (min-width: 721px) { .bubble { right: 160px; } }
+
+/* ---------- Simulator Jaringan (lab Jaringan Komputer) ---------- */
+.nx-body { flex: 1; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(320px, 1fr) 270px; min-height: 0; }
+.nx-topo { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid #e2e6ef; background: #fff; }
+.nx-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 10px; border-bottom: 1px solid #e2e6ef; }
+.nx-tool { border: 1px solid #cbd3df; background: #fff; border-radius: 8px; padding: 5px 10px; font-size: .82rem; color: #1c2333; display: inline-flex; align-items: center; gap: 4px; }
+.nx-tool.on { background: #0369a1; border-color: #0369a1; color: #fff; font-weight: 600; }
+.nx-swatch { display: inline-block; width: 14px; height: 4px; border-radius: 2px; margin-right: 3px; vertical-align: middle; }
+.nx-sep { font-size: .78rem; color: #6b7280; margin-left: 6px; }
+.nx-canvas { position: relative; flex: 1; min-height: 0; overflow: auto; }
+.nx-svg { width: 100%; height: 100%; min-height: 300px; display: block; user-select: none; }
+.nx-node { cursor: pointer; }
+.nx-node .nx-halo { fill: transparent; stroke: transparent; stroke-width: 3; }
+.nx-node:hover .nx-halo { fill: rgba(3,105,161,.08); }
+.nx-node.sel .nx-halo { fill: rgba(3,105,161,.12); stroke: #0369a1; }
+.nx-node.pick .nx-halo { fill: rgba(234,179,8,.18); stroke: #ca8a04; stroke-dasharray: 5 4; }
+.nx-name { font: 700 14px system-ui, sans-serif; text-anchor: middle; fill: #0f172a; }
+.nx-ip { font: 12px ui-monospace, monospace; text-anchor: middle; fill: #475569; }
+.nx-port { font: 600 11px ui-monospace, monospace; text-anchor: middle; fill: #334155; paint-order: stroke; stroke: #f8fafc; stroke-width: 4px; }
+.nx-bad { font: 700 12px system-ui, sans-serif; text-anchor: middle; fill: #dc2626; paint-order: stroke; stroke: #fff; stroke-width: 4px; }
+.nx-link { cursor: pointer; }
+.nx-link:hover line + line { stroke-width: 5; }
+.nx-ports { position: absolute; z-index: 3; width: 200px; background: #fff; border: 1px solid #cbd3df; border-radius: 10px; box-shadow: 0 10px 30px rgba(15,23,42,.18); padding: 8px; display: grid; gap: 6px; font-size: .85rem; }
+.nx-portlist { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.nx-portlist button { border: 1px solid #cbd3df; background: #f8fafc; border-radius: 6px; padding: 4px 2px; font: 600 .74rem ui-monospace, monospace; }
+.nx-portlist button:not(:disabled):hover { background: #0369a1; color: #fff; }
+.nx-portlist button:disabled { opacity: .35; }
+.nx-topo .cx-notice { margin: 8px 10px; }
+.nx-dev { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; overflow: auto; min-height: 0; }
+.nx-devhead h3 { margin: 0; font-size: 1.05rem; }
+.nx-devhead small { color: #6b7280; }
+.nx-portsbox summary { cursor: pointer; font-size: .85rem; color: #0369a1; }
+.nx-portsbox ul { list-style: none; padding: 0; margin: 6px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 3px; font-size: .78rem; }
+.nx-pst { padding: 2px 6px; border-radius: 6px; background: #f1f5f9; }
+.nx-pst.up { background: #dcfce7; }
+.nx-pst.bad { background: #fee2e2; }
+.nx-pst.down, .nx-pst.nolink { background: #fef3c7; }
+.nx-cli-hint { margin: 0; font-size: .82rem; }
+.nx-cli-hint code { background: #eef1f7; padding: 0 4px; border-radius: 4px; }
+.nx-term { flex: 1; display: flex; flex-direction: column; min-height: 260px; }
+.nx-term-out { flex: 1; max-height: none !important; min-height: 180px; }
+.nx-ipform { display: grid; gap: 8px; }
+@media (max-width: 1100px) { .nx-body { grid-template-columns: minmax(0, 1fr) minmax(300px, 1fr); } .nx .cx-steps { grid-column: 1 / -1; order: -1; border-left: 0; border-bottom: 1px solid #e2e6ef; max-height: 30vh; } }
+@media (max-width: 760px) {
+  .nx-body { display: flex; flex-direction: column; overflow: auto; }
+  .nx-topo { border-right: 0; flex: none; }
+  .nx-svg { min-height: 0; height: auto; }
+  .nx-dev { flex: none; overflow: visible; }
+  .nx-term { min-height: 300px; }
+}

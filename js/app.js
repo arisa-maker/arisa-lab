@@ -7,6 +7,8 @@ import { joinClass } from "./presence.js";
 import { speakIndonesian, indonesianVoice, installHint } from "./voice.js";
 import { createCloud } from "./cloudsim.js";
 import { createConsole } from "./console.js";
+import { createNet } from "./netsim.js";
+import { createNetConsole } from "./netconsole.js";
 import { createRackView } from "./rackview.js";
 import { rackSummary } from "./hardware.js";
 
@@ -413,7 +415,9 @@ function getRoom(kind) {
     const layer = document.createElement("div");
     layer.className = "stage-layer";
     $("#stage").appendChild(layer);
-    const api = kind === "datacenter" ? createDataCenter(layer, { onRackClick: (r) => labApi?.rackClicked(r), onLaptopClick: () => labApi?.laptopClicked(), onExit: exitToCorridor, onViewChange: syncViewButtons }) : createClassroom(layer, { onExit: exitToCorridor, onViewChange: syncViewButtons });
+    const api = kind === "datacenter"
+      ? createDataCenter(layer, { onRackClick: (r) => labApi?.rackClicked(r), onLaptopClick: () => labApi?.laptopClicked(), onExit: exitToCorridor, onViewChange: syncViewButtons })
+      : createClassroom(layer, { onExit: exitToCorridor, onViewChange: syncViewButtons, network: kind === "netlab", onLaptopClick: (dev) => labApi?.laptopClicked(dev) });
     rooms[kind] = { layer, api };
   }
   return rooms[kind].api;
@@ -446,14 +450,15 @@ function syncViewButtons() {
   $("#sit-btn").hidden = v !== "walk";
   cb.classList.toggle("on", v === "cooling");
   const rb = $("#rack-btn");
+  const nl = room.kind === "netlab";
   if (labMode === "practice") {
-    rb.hidden = !dc;
-    rb.textContent = "💻 Lihat laptop di rak";
+    rb.hidden = !dc && !nl;
+    rb.textContent = nl ? "💻 Lihat meja praktik" : "💻 Lihat laptop di rak";
     rb.classList.toggle("on", v === "laptop");
     return;
   }
-  rb.textContent = "🗄️ Lihat rak yang dibahas";
-  rb.hidden = !dc || !room.hasFocusRacks();
+  rb.textContent = nl ? "🗄️ Lihat rak jaringan" : "🗄️ Lihat rak yang dibahas";
+  rb.hidden = !(dc || nl) || !room.hasFocusRacks();
   rb.classList.toggle("on", v === "rack");
 }
 
@@ -463,6 +468,22 @@ let practiceCtx = null; // diisi saat sesi praktikum aktif
 const clouds = {};
 function getCloud(course) {
   if (clouds[course.id]) return clouds[course.id];
+  if (course.room === "netlab") {
+    // Simulator jaringan (mirip Packet Tracer) untuk lab Jaringan Komputer
+    const net = createNet(`vl-net-${course.id}`);
+    const dlg = $("#netconsole");
+    const con = createNetConsole(dlg, net, {
+      getSteps: () => practiceCtx?.stepsInfo(),
+      onClose: () => { dlg.close(); room?.setView("laptop"); syncViewButtons(); },
+    });
+    net.subscribe((state) => {
+      if (!practiceCtx || practiceCtx.course !== course) return;
+      room.setPractice?.(state);
+      practiceCtx.update();
+    });
+    clouds[course.id] = { cloud: net, con };
+    return clouds[course.id];
+  }
   const cloud = createCloud(`vl-cloud-${course.id}`);
   const con = createConsole($("#console"), cloud, {
     getSteps: () => practiceCtx?.stepsInfo(),
@@ -502,7 +523,7 @@ async function renderLab(courseId, mode = "materi") {
     introTimer = setTimeout(() => { if (room.getView() === "class") { room.setView("board"); syncViewButtons(); } }, 4500);
   }
   enterPresence(course);
-  const hasPractice = !!course.practicums?.length && room.kind === "datacenter";
+  const hasPractice = !!course.practicums?.length && (room.kind === "datacenter" || room.kind === "netlab");
   if (!hasPractice) mode = "materi";
   labMode = mode;
   practiceCtx = null;
@@ -574,8 +595,8 @@ async function renderLab(courseId, mode = "materi") {
   }
 
   labApi = {
-    laptopClicked() {
-      if (labMode === "practice") return practiceCtx?.openLaptop();
+    laptopClicked(dev) {
+      if (labMode === "practice") return practiceCtx?.openLaptop(dev);
       speak("Laptop ini dipakai di sesi praktikum. Buka tab Praktikum di bagian atas.", room);
       toast("💻 Laptop dipakai di sesi Praktikum. Klik tab 🧪 Praktikum di atas.");
     },
@@ -729,7 +750,7 @@ function startPractice(course, materiDone) {
       <button id="open-laptop" class="primary">💻 Buka laptop</button>
       <p class="feedback"></p>
       <details class="reset"><summary>Ulangi praktikum dari awal</summary>
-        <p>Semua rak dimatikan dan semua yang sudah kamu buat di konsol dihapus.</p>
+        <p>${course.resetText || "Semua rak dimatikan dan semua yang sudah kamu buat di konsol dihapus."}</p>
         <button id="reset-lab" class="pill small">Ya, reset lab</button></details>`;
     box.querySelector(".intro").innerHTML = p.intro;
     box.querySelector("#open-laptop").onclick = openLaptop;
@@ -745,7 +766,7 @@ function startPractice(course, materiDone) {
     if (complete) {
       if (pcur + 1 < P.length) {
         fb.innerHTML = `🎉 Praktikum selesai! <button class="next">Lanjut ke praktikum ${pcur + 2} →</button>`;
-        fb.querySelector(".next").onclick = () => { $("#console").close(); pcur++; show(); };
+        fb.querySelector(".next").onclick = () => { $("#console").close(); if ($("#netconsole").open) $("#netconsole").close(); pcur++; show(); };
       } else fb.textContent = "🎓 Semua praktikum selesai. Luar biasa!";
     }
   }
@@ -761,19 +782,19 @@ function startPractice(course, materiDone) {
       store.set(pkey, pdone);
       room.cheer();
       const u = getUser();
-      speak(pcur + 1 < P.length ? `Hebat${u ? ", " + u.name : ""}! Praktikum ${pcur + 1} selesai.` : `Luar biasa${u ? ", " + u.name : ""}! Semua praktikum cloud sudah kamu selesaikan.`, room);
+      speak(pcur + 1 < P.length ? `Hebat${u ? ", " + u.name : ""}! Praktikum ${pcur + 1} selesai.` : `Luar biasa${u ? ", " + u.name : ""}! Semua praktikum sudah kamu selesaikan.`, room);
       toast(`🎉 Praktikum ${pcur + 1} selesai!`);
       renderList();
     }
   }
 
-  function openLaptop() {
+  function openLaptop(dev) {
     if (!isOpen(pcur)) {
       const why = materiDone < P[pcur].after ? `selesaikan Materi ${P[pcur].after} dulu` : `selesaikan praktikum ${pdone + 1} (${P[pdone].title}) dulu`;
       toast(`🔒 Praktikum ${pcur + 1} masih terkunci: ${why}.`, 5000);
       return;
     }
-    con.open();
+    con.open(course.room === "netlab" && typeof dev === "string" ? dev : undefined);
   }
 
   function show() {
@@ -875,6 +896,7 @@ $("#rack-close").addEventListener("click", () => ($("#rack-card").hidden = true)
 function route() {
   window.speechSynthesis?.cancel();
   if ($("#console").open) $("#console").close();
+  if ($("#netconsole").open) $("#netconsole").close();
   const m = location.hash.match(/^#(kelas|praktikum)-([\w-]+)/);
   if (m && !getUser()) {
     toast("Check-in dulu di resepsionis lobi, lalu lewati gerbang ke divisinya.");
