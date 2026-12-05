@@ -9,6 +9,8 @@ import { createCloud } from "./cloudsim.js";
 import { createConsole } from "./console.js";
 import { createNet } from "./netsim.js";
 import { createNetConsole } from "./netconsole.js";
+import { createAi } from "./aisim.js";
+import { createAiConsole } from "./aiconsole.js";
 import { createRackView } from "./rackview.js";
 import { rackSummary } from "./hardware.js";
 
@@ -417,7 +419,7 @@ function getRoom(kind) {
     $("#stage").appendChild(layer);
     const api = kind === "datacenter"
       ? createDataCenter(layer, { onRackClick: (r) => labApi?.rackClicked(r), onLaptopClick: () => labApi?.laptopClicked(), onExit: exitToCorridor, onViewChange: syncViewButtons })
-      : createClassroom(layer, { onExit: exitToCorridor, onViewChange: syncViewButtons, network: kind === "netlab", onLaptopClick: (dev) => labApi?.laptopClicked(dev) });
+      : createClassroom(layer, { onExit: exitToCorridor, onViewChange: syncViewButtons, lab: kind, onLaptopClick: (dev) => labApi?.laptopClicked(dev) });
     rooms[kind] = { layer, api };
   }
   return rooms[kind].api;
@@ -450,14 +452,14 @@ function syncViewButtons() {
   $("#sit-btn").hidden = v !== "walk";
   cb.classList.toggle("on", v === "cooling");
   const rb = $("#rack-btn");
-  const nl = room.kind === "netlab";
+  const nl = room.kind === "netlab" || room.kind === "ailab";
   if (labMode === "practice") {
     rb.hidden = !dc && !nl;
     rb.textContent = nl ? "💻 Lihat meja praktik" : "💻 Lihat laptop di rak";
     rb.classList.toggle("on", v === "laptop");
     return;
   }
-  rb.textContent = nl ? "🗄️ Lihat rak jaringan" : "🗄️ Lihat rak yang dibahas";
+  rb.textContent = room.kind === "ailab" ? "🗄️ Lihat klaster GPU" : nl ? "🗄️ Lihat rak jaringan" : "🗄️ Lihat rak yang dibahas";
   rb.hidden = !(dc || nl) || !room.hasFocusRacks();
   rb.classList.toggle("on", v === "rack");
 }
@@ -468,6 +470,22 @@ let practiceCtx = null; // diisi saat sesi praktikum aktif
 const clouds = {};
 function getCloud(course) {
   if (clouds[course.id]) return clouds[course.id];
+  if (course.room === "ailab") {
+    // AI Workbench untuk lab Kecerdasan Buatan
+    const aiSim = createAi(`vl-ai-${course.id}`);
+    const dlg = $("#aiconsole");
+    const con = createAiConsole(dlg, aiSim, {
+      getSteps: () => practiceCtx?.stepsInfo(),
+      onClose: () => { con.close(); room?.setView("laptop"); syncViewButtons(); },
+    });
+    aiSim.subscribe((state) => {
+      if (!practiceCtx || practiceCtx.course !== course) return;
+      room.setPractice?.(state);
+      practiceCtx.update();
+    });
+    clouds[course.id] = { cloud: aiSim, con };
+    return clouds[course.id];
+  }
   if (course.room === "netlab") {
     // Simulator jaringan (mirip Packet Tracer) untuk lab Jaringan Komputer
     const net = createNet(`vl-net-${course.id}`);
@@ -523,7 +541,7 @@ async function renderLab(courseId, mode = "materi") {
     introTimer = setTimeout(() => { if (room.getView() === "class") { room.setView("board"); syncViewButtons(); } }, 4500);
   }
   enterPresence(course);
-  const hasPractice = !!course.practicums?.length && (room.kind === "datacenter" || room.kind === "netlab");
+  const hasPractice = !!course.practicums?.length && room.kind !== "classroom";
   if (!hasPractice) mode = "materi";
   labMode = mode;
   practiceCtx = null;
@@ -766,7 +784,7 @@ function startPractice(course, materiDone) {
     if (complete) {
       if (pcur + 1 < P.length) {
         fb.innerHTML = `🎉 Praktikum selesai! <button class="next">Lanjut ke praktikum ${pcur + 2} →</button>`;
-        fb.querySelector(".next").onclick = () => { $("#console").close(); if ($("#netconsole").open) $("#netconsole").close(); pcur++; show(); };
+        fb.querySelector(".next").onclick = () => { $("#console").close(); for (const d of ["#netconsole", "#aiconsole"]) if ($(d).open) $(d).close(); pcur++; show(); };
       } else fb.textContent = "🎓 Semua praktikum selesai. Luar biasa!";
     }
   }
@@ -825,7 +843,7 @@ function startPractice(course, materiDone) {
     stepsInfo() {
       if (!isOpen(pcur)) return null;
       const steps = stepsOf(pcur);
-      return { label: `Praktikum ${pcur + 1} dari ${P.length}`, title: P[pcur].title, steps, complete: steps.every((s) => s.done) };
+      return { label: `Praktikum ${pcur + 1} dari ${P.length}`, title: P[pcur].title, tool: P[pcur].tool, steps, complete: steps.every((s) => s.done) };
     },
   };
   show();
@@ -896,7 +914,7 @@ $("#rack-close").addEventListener("click", () => ($("#rack-card").hidden = true)
 function route() {
   window.speechSynthesis?.cancel();
   if ($("#console").open) $("#console").close();
-  if ($("#netconsole").open) $("#netconsole").close();
+  for (const d of ["#netconsole", "#aiconsole"]) if ($(d).open) $(d).close();
   const m = location.hash.match(/^#(kelas|praktikum)-([\w-]+)/);
   if (m && !getUser()) {
     toast("Check-in dulu di resepsionis lobi, lalu lewati gerbang ke divisinya.");

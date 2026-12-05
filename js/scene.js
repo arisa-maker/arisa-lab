@@ -7,8 +7,9 @@ import { makeExitDoor } from "./exitdoor.js";
 import { createWalker } from "./walker.js";
 import { attachGestures } from "./gestures.js";
 import { addNetworkLab } from "./netlab3d.js";
+import { addAiLab } from "./ailab3d.js";
 
-export function createClassroom(container, { onExit, onViewChange, onLaptopClick, network = false } = {}) {
+export function createClassroom(container, { onExit, onViewChange, onLaptopClick, lab = "classroom" } = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
@@ -124,7 +125,8 @@ export function createClassroom(container, { onExit, onViewChange, onLaptopClick
     }
   }
   // Lab jaringan: rak router/switch dan meja praktik berisi PC + laptop
-  const netlab = network ? addNetworkLab(scene) : null;
+  // Lab AI: rak GPU, layar dinding, dan meja praktik dengan laptop
+  const netlab = lab === "netlab" ? addNetworkLab(scene) : lab === "ailab" ? addAiLab(scene) : null;
   // Avatar sendiri bisa berjalan di dalam kelas
   const walker = createWalker({
     bounds: { x0: -6.6, x1: 6.6, z0: -3.55, z1: 6.6 },
@@ -249,12 +251,10 @@ export function createClassroom(container, { onExit, onViewChange, onLaptopClick
       const z = Math.min(BZ + dist, 6.4);
       camTarget.set(yaw * 6, BY + pitch * 1.5, z);
       lookTarget.set(yaw * 6, BY + pitch * 1.5, BZ);
-    } else if (view === "laptop" && netlab) {
-      camTarget.set(3.3 + yaw * 2, 2.3 + pitch * 2, 4.9);
-      lookTarget.set(6.0, 1.0, 2.6);
-    } else if (view === "rack" && netlab) {
-      camTarget.set(3.9 + yaw * 1.5, 1.75 + pitch * 2, 1.2);
-      lookTarget.set(6.3, 1.25, 1.0);
+    } else if ((view === "laptop" || view === "rack") && netlab) {
+      const v = netlab.views[view];
+      camTarget.set(v.cam[0] + yaw * v.yaw, v.cam[1] + pitch * 2, v.cam[2]);
+      lookTarget.set(...v.look);
     } else {
       const r = 8.2;
       camTarget.set(Math.sin(yaw) * r, 3.4 + pitch * 4, 4.8 + Math.cos(yaw) * (r - 4.8));
@@ -300,7 +300,7 @@ export function createClassroom(container, { onExit, onViewChange, onLaptopClick
   tick();
 
   return {
-    kind: network ? "netlab" : "classroom",
+    kind: netlab ? lab : "classroom",
     setPractice(state) { netlab?.setPractice(state); },
     hasFocusRacks() { return !!netlab; },
     pause() { running = false; },
