@@ -432,6 +432,9 @@ function syncViewButtons() {
   const v = room.getView();
   $("#view-toggle").textContent =
     v === "board" ? (dc ? "👀 Lihat seluruh ruangan" : "👀 Lihat seluruh kelas") : dc ? "📺 Fokus ke layar" : "📋 Fokus ke papan tulis";
+  const cb = $("#cool-btn");
+  cb.hidden = !dc;
+  cb.classList.toggle("on", v === "cooling");
   const rb = $("#rack-btn");
   if (labMode === "practice") {
     rb.hidden = !dc;
@@ -821,6 +824,10 @@ $("#board-zoom-close").addEventListener("click", () => $("#board-zoom").close())
 $("#view-toggle").addEventListener("click", () => {
   clearTimeout(introTimer);
   room.setView(room.getView() === "board" ? "class" : "board");
+  syncViewButtons();
+});
+$("#cool-btn").addEventListener("click", () => {
+  room.setView(room.getView() === "cooling" ? "board" : "cooling");
   syncViewButtons();
 });
 $("#rack-btn").addEventListener("click", () => {

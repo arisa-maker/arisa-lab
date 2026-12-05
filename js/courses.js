@@ -19,7 +19,7 @@ export const COURSES = [
     racks: {
       support: {
         name: "Sistem Pendingin (CRAC & Lorong Dingin/Panas)",
-        text: "Server menghasilkan panas besar. Unit CRAC meniupkan udara dingin 18 °C ke bawah lantai panggung. Udara dingin (titik biru) keluar dari ubin berlubang di lorong dingin, dihisap masuk ke muka rak, lalu keluar panas di belakang rak (lorong panas, titik jingga), naik ke plafon, dan kembali dihisap CRAC untuk didinginkan oleh air dari chiller.",
+        text: "Server menghasilkan panas besar. Unit CRAC dan chiller ditempatkan di ruang mesin pendingin terpisah, di balik dinding kaca belakang ruang server (tombol ❄️ Ruang pendingin). Unit CRAC meniupkan udara dingin 18 °C ke bawah lantai panggung. Udara dingin (titik biru) keluar dari ubin berlubang di lorong dingin, dihisap masuk ke muka rak, lalu keluar panas di belakang rak (lorong panas, titik jingga), naik ke plafon, dan kembali dihisap CRAC untuk didinginkan oleh air dari chiller.",
         parts: ["Suhu masuk rak dijaga sekitar 18–27 °C", "Lorong dingin dan lorong panas dipisah agar udara tidak bercampur", "Pipa biru/jingga: air dingin dan air panas dari/ke chiller", "Dibantu UPS dan genset agar listrik tidak putus"],
       },
       compute: {
