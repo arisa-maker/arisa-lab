@@ -71,7 +71,7 @@ Tautan langsung: [Beranda](https://arisa-maker.github.io/arisa-lab/#beranda) · 
 |---|---|---|:-:|:-:|---|
 | CC301 | **Cloud Computing** | Data center | 10 | 8 | ✅ Dibuka |
 | IF101 | **Dasar Pemrograman** | Ruang kelas | 5 | – | ✅ Dibuka |
-| JK302 | **Jaringan Komputer** | Lab jaringan | 8 | 8 | ✅ Dibuka |
+| JK302 | **Jaringan Komputer** | Lab jaringan | 9 | 9 | ✅ Dibuka |
 | AI401 | **Kecerdasan Buatan** | Lab AI | 10 | 8 | ✅ Dibuka |
 | SD201 | Struktur Data | – | – | – | 🔒 Segera |
 | BD202 | Basis Data | – | – | – | 🔒 Segera |
@@ -135,6 +135,7 @@ Materi di bawah adalah salinan baca-saja dari isi lab, supaya bisa dilihat langs
 | 6 | Routing Statis & Dinamis | P6 | VLAN & Trunk | Materi 7 |
 | 7 | VLAN & Trunking | P7 | Inter-VLAN Routing (Router-on-a-Stick) | Materi 7 |
 | 8 | Layanan Jaringan: DHCP, NAT & ACL | P8 | Layanan Jaringan: DHCP & ACL | Materi 8 |
+| 9 | Jaringan Nirkabel (WiFi) | P9 | Jaringan WiFi dengan Access Point | Materi 9 |
 
 Praktikum memakai simulator jaringan di laptop lab: rangkai kabel port ke port, lalu konfigurasi router/switch lewat CLI ala Cisco IOS dan PC lewat Command Prompt.
 
@@ -185,7 +186,7 @@ arisa-lab/
 │   ├── walker.js, exitdoor.js #   Avatar berjalan & pintu keluar di dalam ruangan
 │   ├── gestures.js            #   Zoom & putar dengan mouse/touchpad
 │   ├── hardware.js, rackview.js   # Perangkat rak & port
-│   ├── netsim.js, ios.js, netconsole.js, netlab3d.js  # Lab & simulator Jaringan Komputer
+│   ├── netsim.js, ios.js, netconsole.js, netlab3d.js, nethw.js  # Lab & simulator Jaringan Komputer
 │   ├── aisim.js, aiconsole.js, ailab3d.js  # Lab & AI Workbench Kecerdasan Buatan
 │   ├── cloudsim.js, console.js    # Konsol cloud simulasi untuk praktikum
 │   └── board.js, presence.js, voice.js

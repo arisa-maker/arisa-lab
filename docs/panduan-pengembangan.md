@@ -23,6 +23,7 @@ Panduan ini untuk siapa pun yang mengubah virtual lab: menambah mata kuliah (div
 | `js/walker.js` | Gerak avatar sendiri di dalam kelas / data center (panah atau klik lantai) |
 | `js/gestures.js` | Gerakan mouse & touchpad (zoom, putar) untuk semua ruang 3D |
 | `js/netlab3d.js` | Perlengkapan 3D lab jaringan (rak router/switch, meja PC) untuk `room: "netlab"` |
+| `js/nethw.js` | Katalog perangkat & kabel jaringan bermerek nyata beserta gambar fisiknya (SVG) |
 | `js/netsim.js` | Simulator jaringan Jaringan Komputer (kabel, IP, routing, VLAN) |
 | `js/ios.js` | CLI ala Cisco IOS dan Command Prompt PC |
 | `js/netconsole.js` | Tampilan simulator jaringan di laptop lab |

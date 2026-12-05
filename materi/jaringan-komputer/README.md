@@ -5,7 +5,7 @@
 
 | Kode | Pengajar | Ruang 3D | Materi | Praktikum | Buka di lab |
 |---|---|---|---|---|---|
-| JK302 | Bu Arisa | Lab Jaringan | 8 | 8 | [▶ Kelas](https://arisa-maker.github.io/arisa-lab/#kelas-jaringan-komputer) · [▶ Praktikum](https://arisa-maker.github.io/arisa-lab/#praktikum-jaringan-komputer) |
+| JK302 | Bu Arisa | Lab Jaringan | 9 | 9 | [▶ Kelas](https://arisa-maker.github.io/arisa-lab/#kelas-jaringan-komputer) · [▶ Praktikum](https://arisa-maker.github.io/arisa-lab/#praktikum-jaringan-komputer) |
 
 Materi di virtual lab terbuka **satu per satu**: materi berikutnya terbuka setelah kuis materi sebelumnya dijawab benar. Setiap praktikum terbuka setelah materi yang menjadi syaratnya selesai.
 
@@ -21,6 +21,7 @@ Materi di virtual lab terbuka **satu per satu**: materi berikutnya terbuka setel
 | 6 | [Routing Statis & Dinamis](#6-routing-statis--dinamis) | ✔ |
 | 7 | [VLAN & Trunking](#7-vlan--trunking) | ✔ |
 | 8 | [Layanan Jaringan: DHCP, NAT & ACL](#8-layanan-jaringan-dhcp-nat--acl) | ✔ |
+| 9 | [Jaringan Nirkabel (WiFi)](#9-jaringan-nirkabel-wifi) | ✔ |
 
 | No | Praktikum | Syarat | Langkah |
 |:-:|---|---|:-:|
@@ -32,6 +33,7 @@ Materi di virtual lab terbuka **satu per satu**: materi berikutnya terbuka setel
 | P6 | [VLAN & Trunk](#p6-vlan--trunk) | Materi 7 | 6 |
 | P7 | [Inter-VLAN Routing (Router-on-a-Stick)](#p7-inter-vlan-routing-router-on-a-stick) | Materi 7 | 5 |
 | P8 | [Layanan Jaringan: DHCP & ACL](#p8-layanan-jaringan-dhcp--acl) | Materi 8 | 5 |
+| P9 | [Jaringan WiFi dengan Access Point](#p9-jaringan-wifi-dengan-access-point) | Materi 9 | 5 |
 
 ---
 
@@ -71,6 +73,7 @@ Materi di virtual lab terbuka **satu per satu**: materi berikutnya terbuka setel
 <li><b>Serial</b>: menghubungkan dua router lewat link WAN.</li>
 <li><b>Fiber optik</b>: jarak jauh dan kecepatan tinggi, kebal gangguan listrik.</li>
 </ul>
+<p>Perangkat di lab ini mengikuti yang dijual di pasaran: router <b>Cisco 1941</b> dengan modul serial <b>HWIC-2T</b>, switch <b>Cisco Catalyst 2960-24TT-L</b>, PC <b>Dell OptiPlex 7010</b>, access point <b>TP-Link EAP225</b>, kabel <b>Belden Cat6</b>, kabel console <b>Cisco CAB-CONSOLE-RJ45</b>, dan kabel serial <b>Cisco Smart Serial – V.35</b>. Lihat bentuknya di tombol 🔧 Fisik dan 📦 Katalog pada Simulator Jaringan.</p>
 <p>Banyak perangkat modern punya <b>Auto-MDIX</b> sehingga tidak terlalu peduli jenis kabel. Namun di lab ini kita berlatih memilih kabel yang benar.</p>
 
 **Kuis:** Kabel yang tepat untuk menghubungkan switch ke switch adalah…
@@ -240,6 +243,28 @@ ip access-group 10 out</pre>
 
 <sub>Jawab kuisnya di virtual lab untuk membuka materi berikutnya.</sub>
 
+### 9. Jaringan Nirkabel (WiFi)
+
+> 🧑‍🏫 **Bu Arisa:** Materi terakhir: jaringan tanpa kabel. Kita kenali standar WiFi, access point, dan cara mengamankannya.
+
+<p><b>WLAN</b> (WiFi) memakai gelombang radio sesuai standar <b>IEEE 802.11</b>: 802.11n (WiFi 4), 802.11ac (WiFi 5), dan 802.11ax (WiFi 6).</p>
+<ul>
+<li><b>Pita frekuensi</b>: 2,4 GHz (jangkauan jauh, lebih padat; kanal yang tidak saling tumpang tindih adalah 1, 6, 11) dan 5 GHz (lebih cepat, jangkauan lebih pendek).</li>
+<li><b>Access point (AP)</b> menjembatani klien nirkabel ke jaringan kabel. Contoh di pasaran: <b>TP-Link Omada EAP225</b>, Ubiquiti UniFi, Cisco Aironet/Catalyst. AP biasanya mendapat daya lewat kabel LAN (<b>PoE</b>).</li>
+<li><b>Wireless router</b> rumahan menggabungkan router, switch, AP, dan DHCP dalam satu perangkat; di kantor fungsi itu dipisah.</li>
+<li><b>SSID</b> adalah nama jaringan WiFi. Keamanan: <b>WPA2-PSK</b> (password bersama, minimal 8 karakter) atau <b>WPA3</b>; untuk kantor dipakai WPA2/WPA3-Enterprise dengan akun per pengguna.</li>
+</ul>
+<p>AP tidak membagikan IP. Klien WiFi tetap meminta IP ke server <b>DHCP</b> di jaringannya, misalnya router.</p>
+
+**Kuis:** Di pita 2,4 GHz, kanal mana saja yang tidak saling tumpang tindih?
+
+- a. 1, 2, 3
+- b. 1, 6, 11
+- c. 36, 40, 44
+- d. Semua kanal sama saja
+
+<sub>Jawab kuisnya di virtual lab untuk membuka materi berikutnya.</sub>
+
 ---
 
 ## Praktikum
@@ -252,9 +277,9 @@ Praktikum dikerjakan di virtual lab lewat laptop di ruang 3D yang membuka konsol
 
 Rangkai LAN dengan satu switch dan dua PC. Pilih jenis kabel di toolbar, klik perangkat pertama lalu pilih port, kemudian klik perangkat kedua.
 
-1. Sambungkan <b>PC1</b> dan <b>PC2</b> ke <b>SW1</b> dengan kabel yang tepat (PC ke switch = <i>straight-through</i>)
-2. Atur IP <b>PC1</b> = <code>192.168.1.10</code> dan <b>PC2</b> = <code>192.168.1.11</code>, mask <code>255.255.255.0</code> (Desktop → IP Configuration)
-3. Dari Command Prompt PC1, jalankan <code>ping 192.168.1.11</code> sampai mendapat <i>Reply</i>
+1. Pilih kabel <b>Straight-through</b> di toolbar, lalu sambungkan <b>PC1 Fa0 → SW1 Fa0/1</b> dan <b>PC2 Fa0 → SW1 Fa0/2</b>.<br><small>💡 PC dan switch adalah perangkat berbeda jenis, jadi memakai kabel UTP straight-through (T568B di kedua ujung).</small>
+2. Klik <b>PC1</b> → tab <b>Desktop</b> → <b>IP Configuration</b> → pilih Static, isi IPv4 Address <code>192.168.1.10</code> dan Subnet Mask <code>255.255.255.0</code>. Ulangi untuk <b>PC2</b> dengan <code>192.168.1.11</code>.<br><small>💡 Dua PC hanya bisa saling bicara langsung bila berada di jaringan yang sama (192.168.1.x dengan mask yang sama).</small>
+3. Buka <b>PC1</b> → Desktop → <b>Command Prompt</b>, ketik:<br><code>ping 192.168.1.11</code><br><small>💡 ping mengirim paket ICMP. Bila muncul Reply from 192.168.1.11, kabel dan IP sudah benar.</small>
 
 ### P2. Konfigurasi Dasar Router
 
@@ -262,12 +287,12 @@ Rangkai LAN dengan satu switch dan dua PC. Pilih jenis kabel di toolbar, klik pe
 
 Hubungkan router R1 ke LAN, lalu konfigurasi dasar: nama, password, alamat IP interface, dan simpan konfigurasi.
 
-1. Pasang kabel <b>console</b> dari <b>PC1 RS232</b> ke <b>R1 Console</b> (cara admin mengakses router pertama kali)
-2. Sambungkan <b>R1 Gi0/0</b> ke <b>SW1</b> (router ke switch = <i>straight-through</i>)
-3. Di CLI R1: <code>hostname R1</code>, <code>enable secret …</code>, dan password <code>line console 0</code> + <code>login</code>
-4. Beri <b>Gi0/0</b> alamat <code>192.168.1.1 255.255.255.0</code> lalu <code>no shutdown</code>
-5. Isi <b>default gateway</b> PC1 dan PC2 = <code>192.168.1.1</code>, lalu dari PC1 <code>ping 192.168.1.1</code>
-6. Simpan konfigurasi: <code>copy running-config startup-config</code>
+1. Pilih kabel <b>Console</b>, sambungkan <b>PC1 RS232</b> ke port <b>Console R1</b>.<br><small>💡 Router baru belum punya IP, jadi admin mengaksesnya pertama kali lewat kabel console biru muda.</small>
+2. Pilih kabel <b>Straight-through</b>, sambungkan <b>R1 Gi0/0 → SW1 Fa0/24</b>.<br><small>💡 Router dan switch berbeda jenis, jadi memakai straight-through.</small>
+3. Klik <b>R1</b> (tab CLI), lalu ketik baris per baris:<br><code>enable</code><br><code>configure terminal</code><br><code>hostname R1</code><br><code>enable secret kelas123</code><br><code>line console 0</code><br><code>password cisco123</code><br><code>login</code><br><code>end</code><br><small>💡 hostname memberi nama router; enable secret membuat password (terenkripsi) untuk masuk mode admin; password + login di line console 0 membuat akses lewat kabel console wajib memakai password. Password boleh diganti.</small>
+4. Masih di CLI R1, beri alamat pada port yang menuju SW1:<br><code>configure terminal</code><br><code>interface g0/0</code><br><code>ip address 192.168.1.1 255.255.255.0</code><br><code>no shutdown</code><br><code>end</code><br><small>💡 Port router mati secara bawaan. no shutdown menyalakannya, dan 192.168.1.1 akan menjadi gateway bagi PC di LAN ini.</small>
+5. Di IP Configuration <b>PC1</b> dan <b>PC2</b>, isi Default Gateway <code>192.168.1.1</code>. Lalu dari Command Prompt PC1:<br><code>ping 192.168.1.1</code><br><small>💡 Default gateway adalah pintu keluar PC menuju jaringan lain, yaitu alamat router.</small>
+6. Simpan konfigurasi R1 (tekan Enter saat ditanya nama file):<br><code>copy running-config startup-config</code><br><small>💡 running-config hanya ada di RAM dan hilang saat router mati. Perintah ini menyalinnya ke NVRAM.</small>
 
 ### P3. Remote Akses: Telnet & SSH
 
@@ -275,11 +300,11 @@ Hubungkan router R1 ke LAN, lalu konfigurasi dasar: nama, password, alamat IP in
 
 Siapkan akses jarak jauh ke R1. Mulai dengan Telnet, lalu ganti ke SSH yang terenkripsi.
 
-1. Di R1: <code>line vty 0 4</code>, beri <code>password</code> dan <code>login</code>
-2. Dari PC2 jalankan <code>telnet 192.168.1.1</code> dan login sampai muncul prompt <code>R1&gt;</code>
-3. Siapkan SSH: <code>ip domain-name lab.local</code>, <code>username admin secret …</code>, <code>crypto key generate rsa</code>, lalu di vty: <code>login local</code> dan <code>transport input ssh</code>
-4. Dari PC1: <code>ssh -l admin 192.168.1.1</code> dan login
-5. Simpan konfigurasi R1
+1. Di CLI R1, siapkan akses jarak jauh:<br><code>configure terminal</code><br><code>line vty 0 4</code><br><code>password remote123</code><br><code>login</code><br><code>end</code><br><small>💡 VTY adalah jalur login lewat jaringan (Telnet/SSH). 0 4 berarti 5 sesi sekaligus.</small>
+2. Dari Command Prompt <b>PC2</b>:<br><code>telnet 192.168.1.1</code>lalu masukkan password VTY sampai muncul prompt <code>R1&gt;</code>. Ketik <code>exit</code> untuk keluar.<br><small>💡 Telnet mengirim semua data, termasuk password, tanpa enkripsi.</small>
+3. Ganti Telnet dengan SSH yang terenkripsi. Di CLI R1:<br><code>configure terminal</code><br><code>ip domain-name lab.local</code><br><code>username admin secret rahasia123</code><br><code>crypto key generate rsa</code><br><code>1024</code><br><code>line vty 0 4</code><br><code>login local</code><br><code>transport input ssh</code><br><code>end</code><br><small>💡 SSH butuh nama domain dan kunci RSA. login local memakai akun username; transport input ssh menolak Telnet.</small>
+4. Dari Command Prompt <b>PC1</b>:<br><code>ssh -l admin 192.168.1.1</code>lalu masukkan password akun admin.<br><small>💡 -l admin artinya login sebagai user admin.</small>
+5. Simpan konfigurasi R1:<br><code>copy running-config startup-config</code>
 
 ### P4. Routing Statis
 
@@ -287,11 +312,11 @@ Siapkan akses jarak jauh ke R1. Mulai dengan Telnet, lalu ganti ke SSH yang tere
 
 Tambahkan jaringan kedua (LAN2 = 192.168.2.0/24) di belakang R2, sambungkan R1–R2 lewat kabel serial, lalu buat rute statis di kedua router.
 
-1. Kabel <b>serial</b> R1 <code>Se0/0/0</code> ↔ R2 <code>Se0/0/0</code>; <b>R2 Gi0/0</b> ↔ <b>SW2</b>; <b>PC3</b> ↔ <b>SW2</b>
-2. IP serial: R1 <code>10.0.0.1/30</code>, R2 <code>10.0.0.2/30</code> (<code>255.255.255.252</code>), keduanya <code>no shutdown</code>
-3. R2 Gi0/0 = <code>192.168.2.1/24</code>; PC3 = <code>192.168.2.10</code>, gateway <code>192.168.2.1</code>
-4. Rute statis: di R1 <code>ip route 192.168.2.0 255.255.255.0 10.0.0.2</code>, di R2 ke <code>192.168.1.0/24</code> lewat <code>10.0.0.1</code>
-5. Dari PC1: <code>ping 192.168.2.10</code> berhasil (coba juga <code>tracert</code>)
+1. Pasang kabel: <b>Serial</b> R1 Se0/0/0 → R2 Se0/0/0; <b>Straight-through</b> R2 Gi0/0 → SW2 Fa0/24; <b>Straight-through</b> PC3 Fa0 → SW2 Fa0/1.<br><small>💡 Kabel serial (Smart Serial – V.35) mensimulasikan link WAN antar kota.</small>
+2. Beri IP link serial. Di R1:<br><code>configure terminal</code><br><code>interface s0/0/0</code><br><code>ip address 10.0.0.1 255.255.255.252</code><br><code>no shutdown</code><br><code>end</code>Di R2 (masuk dulu dengan <code>enable</code>):<br><code>configure terminal</code><br><code>interface s0/0/0</code><br><code>ip address 10.0.0.2 255.255.255.252</code><br><code>no shutdown</code><br><code>end</code><br><small>💡 Mask /30 (255.255.255.252) hanya punya 2 alamat host, pas untuk link antar dua router.</small>
+3. Di R2:<br><code>configure terminal</code><br><code>interface g0/0</code><br><code>ip address 192.168.2.1 255.255.255.0</code><br><code>no shutdown</code><br><code>end</code>Lalu PC3: IP <code>192.168.2.10</code>, mask <code>255.255.255.0</code>, gateway <code>192.168.2.1</code>.
+4. Ajari kedua router jalan ke LAN seberang. Di R1:<br><code>configure terminal</code><br><code>ip route 192.168.2.0 255.255.255.0 10.0.0.2</code><br><code>end</code>Di R2:<br><code>configure terminal</code><br><code>ip route 192.168.1.0 255.255.255.0 10.0.0.1</code><br><code>end</code><br><small>💡 Format: ip route [jaringan tujuan] [mask] [next hop]. Cek hasilnya dengan show ip route (rute bertanda S).</small>
+5. Dari Command Prompt PC1:<br><code>ping 192.168.2.10</code><br><code>tracert 192.168.2.10</code><br><small>💡 tracert memperlihatkan router yang dilewati paket: 192.168.1.1 lalu 10.0.0.2.</small>
 
 ### P5. Routing Dinamis OSPF
 
@@ -299,11 +324,11 @@ Tambahkan jaringan kedua (LAN2 = 192.168.2.0/24) di belakang R2, sambungkan R1�
 
 Tambahkan R3 dengan LAN3 (192.168.3.0/24, PC4 langsung ke router). Ganti rute statis dengan OSPF area 0 di ketiga router.
 
-1. Kabel serial R2 <code>Se0/0/1</code> ↔ R3 <code>Se0/0/0</code>; PC4 langsung ke <b>R3 Gi0/0</b> (PC ke router = <i>crossover</i>)
-2. IP: R2 Se0/0/1 <code>10.0.0.5/30</code>, R3 Se0/0/0 <code>10.0.0.6/30</code>, R3 Gi0/0 <code>192.168.3.1/24</code>, PC4 <code>192.168.3.10</code> gw <code>192.168.3.1</code>
-3. Hapus rute statis di R1 dan R2 (<code>no ip route …</code>)
-4. Aktifkan <code>router ospf 1</code> di R1, R2, R3 dan iklankan semua jaringannya ke <code>area 0</code> (cek: <code>show ip ospf neighbor</code>)
-5. Dari PC1: <code>ping 192.168.3.10</code> berhasil
+1. Pasang <b>Serial</b> R2 Se0/0/1 → R3 Se0/0/0, dan <b>Crossover</b> PC4 Fa0 → R3 Gi0/0.<br><small>💡 PC langsung ke router memakai crossover karena keduanya sama-sama perangkat ujung (bukan switch).</small>
+2. Di R2:<br><code>configure terminal</code><br><code>interface s0/0/1</code><br><code>ip address 10.0.0.5 255.255.255.252</code><br><code>no shutdown</code><br><code>end</code>Di R3:<br><code>enable</code><br><code>configure terminal</code><br><code>interface s0/0/0</code><br><code>ip address 10.0.0.6 255.255.255.252</code><br><code>no shutdown</code><br><code>interface g0/0</code><br><code>ip address 192.168.3.1 255.255.255.0</code><br><code>no shutdown</code><br><code>end</code>PC4: IP <code>192.168.3.10</code>, mask <code>255.255.255.0</code>, gateway <code>192.168.3.1</code>.
+3. Hapus rute statis agar routing diambil alih OSPF. Di R1:<br><code>configure terminal</code><br><code>no ip route 192.168.2.0 255.255.255.0 10.0.0.2</code><br><code>end</code>Di R2:<br><code>configure terminal</code><br><code>no ip route 192.168.1.0 255.255.255.0 10.0.0.1</code><br><code>end</code><br><small>💡 Awalan no membatalkan perintah konfigurasi.</small>
+4. Aktifkan OSPF. Di R1:<br><code>configure terminal</code><br><code>router ospf 1</code><br><code>network 192.168.1.0 0.0.0.255 area 0</code><br><code>network 10.0.0.0 0.0.0.3 area 0</code><br><code>end</code>Di R2:<br><code>configure terminal</code><br><code>router ospf 1</code><br><code>network 192.168.2.0 0.0.0.255 area 0</code><br><code>network 10.0.0.0 0.0.0.3 area 0</code><br><code>network 10.0.0.4 0.0.0.3 area 0</code><br><code>end</code>Di R3:<br><code>configure terminal</code><br><code>router ospf 1</code><br><code>network 192.168.3.0 0.0.0.255 area 0</code><br><code>network 10.0.0.4 0.0.0.3 area 0</code><br><code>end</code>Cek di R2: <code>show ip ospf neighbor</code>.<br><small>💡 network [alamat] [wildcard] area 0 mengiklankan jaringan itu ke tetangga OSPF. Wildcard adalah kebalikan mask: 0.0.0.255 untuk /24, 0.0.0.3 untuk /30.</small>
+5. Dari Command Prompt PC1:<br><code>ping 192.168.3.10</code><br><small>💡 Rute ke 192.168.3.0 dipelajari otomatis lewat OSPF (tanda O di show ip route).</small>
 
 ### P6. VLAN & Trunk
 
@@ -311,12 +336,12 @@ Tambahkan R3 dengan LAN3 (192.168.3.0/24, PC4 langsung ke router). Ganti rute st
 
 Buat VLAN 10 (STAFF, 192.168.10.0/24) dan VLAN 20 (TAMU, 192.168.20.0/24) di SW1 dan SW2, lalu hubungkan kedua switch dengan trunk. PC4 dipindah dari R3 ke SW2.
 
-1. Buat <code>vlan 10</code> (name STAFF) dan <code>vlan 20</code> (name TAMU) di <b>SW1</b> dan <b>SW2</b>
-2. Pindahkan PC4 ke <b>SW2</b>. Hubungkan PC1, PC2 ke SW1 dan PC3, PC4 ke SW2
-3. Port akses: PC1 & PC3 di <b>VLAN 10</b>, PC2 & PC4 di <b>VLAN 20</b> (<code>switchport mode access</code>, <code>switchport access vlan …</code>)
-4. Sambungkan SW1 <code>Gi0/1</code> ↔ SW2 <code>Gi0/1</code> (switch ke switch = <i>crossover</i>) dan jadikan <code>switchport mode trunk</code> di kedua sisi
-5. IP baru: PC1 <code>192.168.10.11</code>, PC3 <code>192.168.10.13</code>, PC2 <code>192.168.20.12</code>, PC4 <code>192.168.20.14</code> (mask /24)
-6. Uji: PC1 <code>ping 192.168.10.13</code> berhasil, sedangkan PC1 <code>ping 192.168.20.12</code> gagal karena beda VLAN
+1. Di CLI <b>SW1</b>, lalu ulangi di <b>SW2</b>:<br><code>enable</code><br><code>configure terminal</code><br><code>vlan 10</code><br><code>name STAFF</code><br><code>vlan 20</code><br><code>name TAMU</code><br><code>end</code><br><small>💡 VLAN memecah satu switch fisik menjadi beberapa jaringan terpisah.</small>
+2. Dengan ✂️ Cabut lepaskan kabel PC4 dari R3, lalu pasang <b>Straight-through</b> PC4 Fa0 → SW2 Fa0/2. Pastikan PC1 (Fa0/1), PC2 (Fa0/2) di SW1 dan PC3 (Fa0/1) di SW2.
+3. Masukkan port ke VLAN. Di SW1 dan juga di SW2 (port Fa0/1 = PC1/PC3, Fa0/2 = PC2/PC4):<br><code>configure terminal</code><br><code>interface f0/1</code><br><code>switchport mode access</code><br><code>switchport access vlan 10</code><br><code>interface f0/2</code><br><code>switchport mode access</code><br><code>switchport access vlan 20</code><br><code>end</code><br><small>💡 Port akses hanya membawa satu VLAN, cocok untuk port yang ke PC. Cek dengan show vlan brief.</small>
+4. Pasang <b>Crossover</b> SW1 Gi0/1 → SW2 Gi0/1, lalu di SW1 dan SW2:<br><code>configure terminal</code><br><code>interface g0/1</code><br><code>switchport mode trunk</code><br><code>end</code><br><small>💡 Trunk membawa banyak VLAN dalam satu kabel dengan memberi tag 802.1Q pada setiap frame.</small>
+5. Ubah IP di IP Configuration (mask <code>255.255.255.0</code>): PC1 <code>192.168.10.11</code>, PC3 <code>192.168.10.13</code>, PC2 <code>192.168.20.12</code>, PC4 <code>192.168.20.14</code>.<br><small>💡 Setiap VLAN biasanya memakai subnet IP sendiri.</small>
+6. Dari Command Prompt PC1:<br><code>ping 192.168.10.13</code><br><code>ping 192.168.20.12</code>Yang pertama berhasil (sama-sama VLAN 10, lewat trunk), yang kedua gagal karena beda VLAN.
 
 ### P7. Inter-VLAN Routing (Router-on-a-Stick)
 
@@ -324,11 +349,11 @@ Buat VLAN 10 (STAFF, 192.168.10.0/24) dan VLAN 20 (TAMU, 192.168.20.0/24) di SW1
 
 Gunakan R1 sebagai router antar-VLAN. Satu kabel trunk dari SW1 ke R1 Gi0/0 membawa VLAN 10 dan 20, dan setiap VLAN punya subinterface sendiri.
 
-1. Pastikan <b>R1 Gi0/0</b> tersambung ke SW1 dan port SW1 itu dijadikan <code>switchport mode trunk</code>
-2. Di R1: <code>interface g0/0</code> → <code>no shutdown</code>; <code>interface g0/0.10</code> → <code>encapsulation dot1Q 10</code>, <code>ip address 192.168.10.1 255.255.255.0</code>
-3. Subinterface <code>g0/0.20</code>: <code>encapsulation dot1Q 20</code>, <code>ip address 192.168.20.1 255.255.255.0</code>
-4. Gateway PC: PC1 & PC3 = <code>192.168.10.1</code>, PC2 & PC4 = <code>192.168.20.1</code>
-5. Uji: PC1 <code>ping 192.168.20.14</code> (PC4, beda VLAN) sekarang berhasil
+1. <b>R1 Gi0/0</b> sudah tersambung ke <b>SW1 Fa0/24</b> sejak praktikum 2. Jadikan port itu trunk di SW1:<br><code>configure terminal</code><br><code>interface f0/24</code><br><code>switchport mode trunk</code><br><code>end</code><br><small>💡 Router perlu menerima frame dari kedua VLAN lewat satu kabel.</small>
+2. Di R1 buat subinterface untuk VLAN 10:<br><code>configure terminal</code><br><code>no router ospf 1</code><br><code>interface g0/0</code><br><code>no ip address</code><br><code>no shutdown</code><br><code>interface g0/0.10</code><br><code>encapsulation dot1Q 10</code><br><code>ip address 192.168.10.1 255.255.255.0</code><br><code>end</code><br><small>💡 Satu port fisik dibagi menjadi subinterface virtual; encapsulation dot1Q 10 berarti subinterface ini melayani frame bertag VLAN 10.</small>
+3. Lanjutkan untuk VLAN 20:<br><code>configure terminal</code><br><code>interface g0/0.20</code><br><code>encapsulation dot1Q 20</code><br><code>ip address 192.168.20.1 255.255.255.0</code><br><code>end</code>
+4. Isi Default Gateway: PC1 dan PC3 = <code>192.168.10.1</code>, PC2 dan PC4 = <code>192.168.20.1</code>.<br><small>💡 Gateway tiap VLAN adalah subinterface router di VLAN itu.</small>
+5. Dari Command Prompt PC1:<br><code>ping 192.168.20.14</code><br><small>💡 Sekarang berhasil karena router meneruskan paket antar-VLAN (inter-VLAN routing).</small>
 
 ### P8. Layanan Jaringan: DHCP & ACL
 
@@ -336,11 +361,23 @@ Gunakan R1 sebagai router antar-VLAN. Satu kabel trunk dari SW1 ke R1 Gi0/0 memb
 
 Jadikan R1 server DHCP untuk VLAN 10, lalu buat ACL standar agar jaringan TAMU (VLAN 20) tidak bisa mengakses jaringan STAFF (VLAN 10).
 
-1. Di R1: <code>ip dhcp excluded-address 192.168.10.1 192.168.10.10</code>, lalu <code>ip dhcp pool STAFF</code> dengan <code>network 192.168.10.0 255.255.255.0</code> dan <code>default-router 192.168.10.1</code>
-2. Ubah <b>PC3</b> ke <b>DHCP</b> (IP Configuration) sampai mendapat alamat 192.168.10.x
-3. ACL standar di R1: <code>access-list 10 deny 192.168.20.0 0.0.0.255</code>, <code>access-list 10 permit any</code>, pasang di <code>g0/0.10</code> dengan <code>ip access-group 10 out</code>
-4. Uji: PC2 (TAMU) <code>ping 192.168.10.11</code> harus <b>gagal</b>
-5. Uji: PC3 (DHCP) <code>ping 192.168.10.11</code> tetap <b>berhasil</b>
+1. Jadikan R1 server DHCP untuk VLAN 10:<br><code>configure terminal</code><br><code>ip dhcp excluded-address 192.168.10.1 192.168.10.10</code><br><code>ip dhcp pool STAFF</code><br><code>network 192.168.10.0 255.255.255.0</code><br><code>default-router 192.168.10.1</code><br><code>end</code><br><small>💡 excluded-address mencadangkan alamat .1 sampai .10 agar tidak dibagikan; pool berisi rentang alamat dan gateway untuk klien.</small>
+2. Buka <b>PC3</b> → Desktop → IP Configuration → pilih <b>DHCP</b>. PC3 akan mendapat alamat 192.168.10.x secara otomatis.<br><small>💡 Proses DHCP: Discover, Offer, Request, Acknowledge (DORA).</small>
+3. Blokir jaringan TAMU masuk ke STAFF. Di R1:<br><code>configure terminal</code><br><code>access-list 10 deny 192.168.20.0 0.0.0.255</code><br><code>access-list 10 permit any</code><br><code>interface g0/0.10</code><br><code>ip access-group 10 out</code><br><code>end</code><br><small>💡 ACL dibaca dari atas; di akhir ada deny any tersembunyi, jadi permit any wajib. out berarti diperiksa saat paket keluar ke VLAN 10.</small>
+4. Dari Command Prompt PC2 (VLAN TAMU):<br><code>ping 192.168.10.11</code>Hasilnya harus <b>gagal</b> karena diblokir ACL.
+5. Dari Command Prompt PC3:<br><code>ping 192.168.10.11</code>Hasilnya tetap <b>berhasil</b> karena PC3 berada di VLAN STAFF yang sama.
+
+### P9. Jaringan WiFi dengan Access Point
+
+*Terbuka setelah materi 9 selesai.*
+
+Access point TP-Link EAP225 dipasang ke switch dengan kabel LAN. Laptop ThinkPad tersambung tanpa kabel lalu mendapat IP dari DHCP router.
+
+1. Pasang <b>Straight-through</b> AP1 ETH/PoE (Gi0) → <b>SW1 Fa0/3</b>, lalu masukkan port itu ke VLAN 10 di SW1:<br><code>configure terminal</code><br><code>interface f0/3</code><br><code>switchport mode access</code><br><code>switchport access vlan 10</code><br><code>end</code><br><small>💡 AP adalah perangkat ujung seperti PC, jadi kabelnya straight-through. Di dunia nyata AP mendapat listrik dari switch PoE lewat kabel yang sama.</small>
+2. Klik <b>AP1</b> → tab <b>Config</b>. Isi SSID <code>LAB-JK</code>, Authentication <b>WPA2-PSK</b>, PSK Pass Phrase minimal 8 karakter (mis. <code>jaringan2026</code>), tekan Enter.<br><small>💡 SSID adalah nama jaringan yang terlihat di laptop. WPA2-PSK mengenkripsi lalu lintas WiFi dengan password bersama.</small>
+3. Klik <b>LAPTOP1</b> → Desktop → <b>PC Wireless</b>. Pilih <code>LAB-JK</code>, isi password, lalu <b>Connect</b>.
+4. Di LAPTOP1 → Desktop → IP Configuration pilih <b>DHCP</b> sampai mendapat alamat <code>192.168.10.x</code>.<br><small>💡 Permintaan DHCP laptop lewat AP, switch, trunk, lalu sampai ke pool STAFF di R1.</small>
+5. Dari Command Prompt LAPTOP1:<br><code>ping 192.168.10.11</code>Laptop WiFi dan PC1 berkabel kini satu jaringan.
 
 ---
 
