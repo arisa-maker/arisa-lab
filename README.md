@@ -136,6 +136,7 @@ arisa-lab/
 │   ├── scene.js               #   Ruang kelas biasa
 │   ├── datacenter.js          #   Ruang data center (Cloud Computing)
 │   ├── characters.js          #   Karakter guru & mahasiswa
+│   ├── walker.js, exitdoor.js #   Avatar berjalan & pintu keluar di dalam ruangan
 │   ├── hardware.js, rackview.js   # Perangkat rak & port
 │   ├── cloudsim.js, console.js    # Konsol cloud simulasi untuk praktikum
 │   └── board.js, presence.js, voice.js
