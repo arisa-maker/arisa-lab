@@ -692,6 +692,110 @@ export function createDataCenter(container, { onRackClick, onLaptopClick } = {})
   lapTag.visible = false;
   scene.add(lapTag);
 
+  // ---------- Rak mahasiswa ----------
+  // Satu rak bernama untuk setiap orang yang sedang ada di kelas ini (termasuk
+  // kamu). Jumlahnya bertambah/berkurang otomatis mengikuti daftar teman sekelas.
+  // Rak setengah tinggi (24U) di belakang kursi mahasiswa, menghadap kamera
+  // "lihat seluruh ruangan". Cukup rendah agar tidak menutupi kursi dan layar.
+  const STU_H = 1.2, STU_PER_ROW = 11;
+  const STU_ROWS_Z = [3.5, 4.75, 6.0];
+  const STU_MAX = STU_PER_ROW * STU_ROWS_Z.length;
+  const stuGeo = new THREE.BoxGeometry(RACK_W, STU_H, RACK_D);
+  const stuFaceTex = (name, self) => canvasTexture(192, 330, (ctx, w, h) => {
+    ctx.fillStyle = "#151a24"; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = self ? "#2f6fde" : "#14b8a6"; ctx.fillRect(0, 0, w, 14);
+    ctx.fillStyle = "#2a3142"; ctx.fillRect(8, 18, 10, h - 26); ctx.fillRect(w - 18, 18, 10, h - 26);
+    for (let i = 0; i < 5; i++) {
+      const y = 30 + i * 58;
+      ctx.fillStyle = i < 4 ? "#2b3446" : "#10141c";
+      ctx.fillRect(22, y, w - 44, 48);
+      if (i < 4) {
+        ctx.fillStyle = "#0b0f16";
+        for (let b = 0; b < 6; b++) ctx.fillRect(30 + b * 20, y + 10, 14, 28);
+        ctx.fillStyle = i % 2 ? "#22c55e" : "#38bdf8";
+        ctx.fillRect(w - 42, y + 18, 8, 8);
+      }
+    }
+  });
+  const stuBodyMat = mat(0x1a1f2b, { roughness: 0.5, metalness: 0.3 });
+  const studentRacks = new Map(); // id -> { group, name, self }
+  function makeStudentRack(name, self) {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(stuGeo, stuBodyMat);
+    body.position.y = STU_H / 2;
+    body.castShadow = body.receiveShadow = true;
+    g.add(body);
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(RACK_W - 0.04, STU_H - 0.04), new THREE.MeshStandardMaterial({ map: stuFaceTex(name, self), roughness: 0.55 }));
+    face.position.set(0, STU_H / 2, RACK_D / 2 + 0.003);
+    g.add(face);
+    const back = face.clone();
+    back.rotation.y = Math.PI;
+    back.position.z = -RACK_D / 2 - 0.003;
+    g.add(back);
+    const color = self ? 0x2f6fde : 0x14b8a6;
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(RACK_W, 0.04, RACK_D), mat(color, { emissive: color, emissiveIntensity: 0.3 }));
+    cap.position.y = STU_H + 0.02;
+    g.add(cap);
+    // Label nama di kedua sisi (depan dan belakang) agar terbaca dari mana saja
+    const lc = document.createElement("canvas");
+    lc.width = 420; lc.height = 124;
+    drawLabel(lc, { id: name.length > 14 ? name.slice(0, 13) + "…" : name, sub: self ? "Rak kamu" : "Rak mahasiswa", css: self ? "#2f6fde" : "#14b8a6" });
+    const ltex = new THREE.CanvasTexture(lc);
+    ltex.colorSpace = THREE.SRGBColorSpace;
+    for (const side of [1, -1]) {
+      const label = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 0.2), new THREE.MeshBasicMaterial({ map: ltex, transparent: true }));
+      label.position.set(0, STU_H + 0.2, side * (RACK_D / 2 - 0.05));
+      if (side < 0) label.rotation.y = Math.PI;
+      g.add(label);
+    }
+    scene.add(g);
+    return { group: g, name, self };
+  }
+  function disposeGroup(g) {
+    scene.remove(g);
+    g.traverse((o) => { if (o.isMesh) { o.material.map?.dispose(); if (o.geometry !== stuGeo) o.geometry.dispose(); } });
+  }
+  function setStudentRacks(list) {
+    const want = list.slice(0, STU_MAX);
+    const ids = new Set(want.map((p) => p.id));
+    for (const [id, r] of studentRacks) if (!ids.has(id)) { disposeGroup(r.group); studentRacks.delete(id); }
+    for (const p of want) {
+      const r = studentRacks.get(p.id);
+      if (r && r.name === p.name && r.self === !!p.self) continue;
+      if (r) disposeGroup(r.group);
+      studentRacks.set(p.id, makeStudentRack(p.name, !!p.self));
+    }
+    let i = 0;
+    for (const r of studentRacks.values()) {
+      const row = Math.floor(i / STU_PER_ROW), col = i % STU_PER_ROW;
+      const n = Math.min(STU_PER_ROW, studentRacks.size - row * STU_PER_ROW);
+      r.group.position.set((col - (n - 1) / 2) * (RACK_W + 0.02), 0, STU_ROWS_Z[row]);
+      i++;
+    }
+    stuSign.visible = studentRacks.size > 0;
+    drawStuSign(studentRacks.size, list.length);
+  }
+  // Papan penanda di dinding belakang
+  const stuSignCanvas = document.createElement("canvas");
+  stuSignCanvas.width = 900; stuSignCanvas.height = 140;
+  const stuSignTex = new THREE.CanvasTexture(stuSignCanvas);
+  stuSignTex.colorSpace = THREE.SRGBColorSpace;
+  function drawStuSign(n, total) {
+    const ctx = stuSignCanvas.getContext("2d");
+    ctx.fillStyle = "#0f766e"; ctx.fillRect(0, 0, 900, 140);
+    ctx.fillStyle = "#fff"; ctx.textAlign = "center";
+    ctx.font = "bold 52px system-ui, sans-serif";
+    ctx.fillText(`🗄️ RAK MAHASISWA · ${n} rak`, 450, 66);
+    ctx.font = "30px system-ui, sans-serif"; ctx.fillStyle = "#ccfbf1";
+    ctx.fillText(total > n ? `${total} orang di kelas · ${n} rak pertama ditampilkan` : "Satu rak per orang yang sedang ada di kelas ini", 450, 116);
+    stuSignTex.needsUpdate = true;
+  }
+  const stuSign = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.56), new THREE.MeshBasicMaterial({ map: stuSignTex }));
+  stuSign.position.set(0, 3.0, BACK - 0.02);
+  stuSign.rotation.y = Math.PI;
+  stuSign.visible = false;
+  scene.add(stuSign);
+
   // ---------- Guru & mahasiswa ----------
   const teacher = makeCharacter({ skin: SKIN[0], shirt: 0x2f6fde, hair: 0x3a3f58, pants: 0x222831, hijab: true, scale: 1.08 });
   const HOME = { pos: new THREE.Vector3(-3.1, 0, -5.5), rot: 0.5 };
@@ -1083,6 +1187,7 @@ export function createDataCenter(container, { onRackClick, onLaptopClick } = {})
     },
     hasFocusRacks() { return focusRacks().length > 0 || focus === "flow" || focus === "support"; },
 
+    setStudentRacks,
     setPeople(list) {
       const ids = new Set(list.slice(0, SEAT_ORDER.length).map((p) => p.id));
       for (const [id, p] of people) {
