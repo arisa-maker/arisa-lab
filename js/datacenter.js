@@ -8,6 +8,7 @@ import { mat, makeCharacter, makeNameTag, lookFromId, animateWalk, SKIN, SHIRT, 
 import { BOARD_W, BOARD_H, parseBlocks, layoutBoard, drawBoard } from "./board.js";
 import { devicesOf, defaultCables, peerMap, analyze } from "./hardware.js";
 import { makeExitDoor } from "./exitdoor.js";
+import { createWalker } from "./walker.js";
 
 export const RACK_TYPES = {
   network: { color: 0xf59e0b, css: "#f59e0b", led: 0xfbbf24, short: "JARINGAN" },
@@ -184,7 +185,7 @@ const angleLerp = (a, b, k) => {
   return a + d * k;
 };
 
-export function createDataCenter(container, { onRackClick, onLaptopClick, onExit } = {}) {
+export function createDataCenter(container, { onRackClick, onLaptopClick, onExit, onViewChange } = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
@@ -287,9 +288,11 @@ export function createDataCenter(container, { onRackClick, onLaptopClick, onExit
     scene.add(rod);
   }
 
-  // Pintu keluar ke lorong kantor (dinding depan, sisi kanan layar materi)
-  const exitDoor = makeExitDoor({ w: 0.9, frameColor: 0x1f2937, leafColor: 0x64748b });
-  exitDoor.group.position.set(2.98, 0, FRONT + 0.01);
+  // Pintu keluar ke lorong kantor (dinding kiri, di belakang kursi mahasiswa)
+  const EXIT_Z = 4.2;
+  const exitDoor = makeExitDoor({ frameColor: 0x1f2937, leafColor: 0x64748b });
+  exitDoor.group.position.set(-HALF + 0.01, 0, EXIT_Z);
+  exitDoor.group.rotation.y = Math.PI / 2;
   scene.add(exitDoor.group);
 
   // ---------- Layar materi (seperti papan tulis) ----------
@@ -873,6 +876,19 @@ export function createDataCenter(container, { onRackClick, onLaptopClick, onExit
     }
   const SEAT_ORDER = [5, 6, 4, 7, 1, 2, 0, 3];
   const people = new Map();
+
+  // Avatar sendiri bisa berjalan di ruang server (rak & lorong panas tidak bisa dilewati)
+  const rackZ1 = -4 + 5 * (RACK_W + 0.02) + RACK_W / 2 + 0.15;
+  const walker = createWalker({
+    bounds: { x0: -HALF + 0.3, x1: HALF - 0.3, z0: FRONT + 0.4, z1: BACK - 0.35 },
+    obstacles: [
+      { x0: ROW_X - RACK_D / 2 - 0.15, x1: HALF, z0: -4 - RACK_W / 2 - 0.15, z1: rackZ1 },
+      { x0: -HALF, x1: -ROW_X + RACK_D / 2 + 0.15, z0: -4 - RACK_W / 2 - 0.15, z1: rackZ1 },
+      { x0: DESK.x - 0.35, x1: DESK.x + 0.35, z0: DESK.z - 0.5, z1: DESK.z + 0.5 },
+    ],
+    door: { pos: new THREE.Vector3(-HALF, 0, EXIT_Z), normal: new THREE.Vector3(1, 0, 0) },
+    onExit: () => onExit?.(),
+  });
   function tagFor(p, text) {
     if (p.tag) { p.char.remove(p.tag); p.tag.material.map.dispose(); p.tag.material.dispose(); }
     p.tag = makeNameTag(text, p.self ? { bg: "rgba(47,111,222,.92)" } : { accent: "#5fe0a0" });
@@ -888,27 +904,40 @@ export function createDataCenter(container, { onRackClick, onLaptopClick, onExit
     const r = el.getBoundingClientRect();
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
-    const hit = ray.intersectObjects([...clickables, ...exitDoor.hits], false)[0];
+    const hit = ray.intersectObjects([...clickables, ...exitDoor.hits, floor], false)[0];
     if (hit?.object.userData.exit) return { exit: true };
+    if (hit?.object === floor) return { floor: hit.point };
     return hit?.object.userData.rack || null;
   }
   el.addEventListener("pointerdown", (e) => (drag = { x: e.clientX, y: e.clientY, yaw: tYaw, pitch: tPitch, moved: false }));
   el.addEventListener("pointerup", (e) => {
     if (drag && !drag.moved) {
       const r = pick(e);
-      if (r?.exit) onExit?.();
-      else if (r?.laptop) onLaptopClick?.();
+      if (r?.exit) {
+        if (walker.canWalk) { walker.walkToDoor(); goWalk(); } else onExit?.();
+      } else if (r?.floor) {
+        if (walker.canWalk) { walker.walkTo(r.floor); goWalk(); }
+      } else if (r?.laptop) onLaptopClick?.();
       else if (r) { r.glowUntil = performance.now() + 900; onRackClick?.(r); }
     }
   });
   window.addEventListener("pointerup", () => (drag = null));
+  function goWalk() {
+    if (view !== "walk") { view = "walk"; tYaw = tPitch = 0; onViewChange?.(); }
+  }
+  const isShown = () => running && container.offsetParent !== null;
+  window.addEventListener("keydown", (e) => {
+    if (!isShown()) return;
+    if (walker.key(e, true, true)) { e.preventDefault(); goWalk(); }
+  });
+  window.addEventListener("keyup", (e) => walker.key(e, false));
   window.addEventListener("pointermove", (e) => {
     if (!running) return;
     if (!drag) {
       if (e.target === el) {
         const r = pick(e);
         exitDoor.setHover(!!r?.exit);
-        el.style.cursor = r ? "pointer" : "grab";
+        el.style.cursor = r && !r.floor ? "pointer" : "grab";
       }
       return;
     }
@@ -991,7 +1020,10 @@ export function createDataCenter(container, { onRackClick, onLaptopClick, onExit
     if (spin) tYaw += spin * dt * 1.3;
     yaw += (tYaw - yaw) * 0.08;
     pitch += (tPitch - pitch) * 0.08;
-    if (view === "board") {
+    const selfWalking = walker.update(dt, t);
+    if (view === "walk" && selfWalking) {
+      walker.camera(camTarget, lookTarget);
+    } else if (view === "board") {
       const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
       const dist = Math.max((BH + 0.4) / 2 / tanV, (BW + 0.4) / 2 / (tanV * camera.aspect));
       camTarget.set(yaw * 1.1, BY + pitch * 1.5, Math.min(BZ + dist, 3));
@@ -1137,6 +1169,7 @@ export function createDataCenter(container, { onRackClick, onLaptopClick, onExit
     // Mahasiswa menghadap guru
     const cheering = now < cheerUntil;
     seats.forEach((seat, i) => {
+      if (seat.person?.free) return;
       const s = seat.person ? seat.person.char : seat.npc;
       const u = s.userData;
       const waving = seat.person && now < seat.person.waveUntil;
@@ -1176,6 +1209,8 @@ export function createDataCenter(container, { onRackClick, onLaptopClick, onExit
     getBoardImage() { return boardCanvas.toDataURL("image/png"); },
     setView(v) { view = v; tYaw = tPitch = 0; if (v === "orbit") yaw = tYaw = Math.PI - 0.5; },
     spin(d) { spin = d; },
+    hold(k, on) { walker.hold(k, on); if (on && walker.canWalk) goWalk(); },
+    sit() { walker.sit(); if (view === "walk") view = "board"; },
     getView() { return view; },
     talk(ms) { talkingUntil = performance.now() + ms; },
     stopTalk() { talkingUntil = 0; },
@@ -1267,6 +1302,7 @@ export function createDataCenter(container, { onRackClick, onLaptopClick, onExit
       for (const [id, p] of people) {
         if (!ids.has(id)) {
           scene.remove(p.char);
+          if (p.self) walker.attach(null);
           p.seat.person = null;
           p.seat.npc.visible = false;
           people.delete(id);
@@ -1285,6 +1321,7 @@ export function createDataCenter(container, { onRackClick, onLaptopClick, onExit
           p = { char, seat, name: "", self: !!info.self, waveUntil: 0, sayTimer: 0 };
           seat.person = p;
           people.set(info.id, p);
+          if (p.self) walker.attach(p);
         }
         if (p.name !== info.name) {
           p.name = info.name;

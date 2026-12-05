@@ -413,7 +413,7 @@ function getRoom(kind) {
     const layer = document.createElement("div");
     layer.className = "stage-layer";
     $("#stage").appendChild(layer);
-    const api = kind === "datacenter" ? createDataCenter(layer, { onRackClick: (r) => labApi?.rackClicked(r), onLaptopClick: () => labApi?.laptopClicked(), onExit: exitToCorridor }) : createClassroom(layer, { onExit: exitToCorridor });
+    const api = kind === "datacenter" ? createDataCenter(layer, { onRackClick: (r) => labApi?.rackClicked(r), onLaptopClick: () => labApi?.laptopClicked(), onExit: exitToCorridor, onViewChange: syncViewButtons }) : createClassroom(layer, { onExit: exitToCorridor, onViewChange: syncViewButtons });
     rooms[kind] = { layer, api };
   }
   return rooms[kind].api;
@@ -440,6 +440,8 @@ function syncViewButtons() {
   $("#orbit-btn").hidden = !dc;
   $("#orbit-btn").classList.toggle("on", v === "orbit");
   $("#orbit-pad").hidden = !dc || v !== "orbit";
+  $("#lab-pad").hidden = v === "orbit";
+  $("#sit-btn").hidden = v !== "walk";
   cb.classList.toggle("on", v === "cooling");
   const rb = $("#rack-btn");
   if (labMode === "practice") {
@@ -836,6 +838,14 @@ $("#orbit-btn").addEventListener("click", () => {
   room.setView(room.getView() === "orbit" ? "board" : "orbit");
   syncViewButtons();
 });
+// Tombol gerak avatar di dalam kelas (layar sentuh)
+for (const b of document.querySelectorAll("#lab-pad button")) {
+  const k = b.dataset.k;
+  b.addEventListener("pointerdown", (e) => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); clearTimeout(introTimer); room?.hold?.(k, true); });
+  for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(ev, () => room?.hold?.(k, false));
+  b.addEventListener("contextmenu", (e) => e.preventDefault());
+}
+$("#sit-btn").addEventListener("click", () => { room.sit(); syncViewButtons(); });
 for (const b of document.querySelectorAll("#orbit-pad button")) {
   const d = Number(b.dataset.spin);
   b.addEventListener("pointerdown", (e) => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); room?.spin?.(d); });

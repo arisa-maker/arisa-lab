@@ -4,8 +4,9 @@ import * as THREE from "../vendor/three.module.min.js";
 import { mat, makeCharacter, makeNameTag, lookFromId, SKIN, SHIRT, HAIR, HIJAB } from "./characters.js";
 import { BOARD_W, BOARD_H, parseBlocks, layoutBoard, drawBoard } from "./board.js";
 import { makeExitDoor } from "./exitdoor.js";
+import { createWalker } from "./walker.js";
 
-export function createClassroom(container, { onExit } = {}) {
+export function createClassroom(container, { onExit, onViewChange } = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
@@ -72,9 +73,10 @@ export function createClassroom(container, { onExit } = {}) {
   tDesk.castShadow = tDesk.receiveShadow = true;
   scene.add(tDesk);
 
-  // Pintu keluar ke lorong (dinding depan, sisi kiri papan)
+  // Pintu keluar ke lorong (dinding kiri, bagian belakang kelas)
   const exitDoor = makeExitDoor();
-  exitDoor.group.position.set(-6.0, 0, -3.99);
+  exitDoor.group.position.set(-6.99, 0, 4.6);
+  exitDoor.group.rotation.y = Math.PI / 2;
   scene.add(exitDoor.group);
 
   // Guru
@@ -119,6 +121,18 @@ export function createClassroom(container, { onExit } = {}) {
       k++;
     }
   }
+  // Avatar sendiri bisa berjalan di dalam kelas
+  const walker = createWalker({
+    bounds: { x0: -6.6, x1: 6.6, z0: -3.55, z1: 6.6 },
+    obstacles: [
+      ...seats.map((st) => ({ x0: st.pos.x - 0.62, x1: st.pos.x + 0.62, z0: st.pos.z - 0.92, z1: st.pos.z - 0.2 })),
+      { x0: 4.0, x1: 5.8, z0: -2.9, z1: -1.9 },
+      { x0: -5.0, x1: -4.2, z0: -3.4, z1: -2.6 },
+    ],
+    door: { pos: new THREE.Vector3(-6.99, 0, 4.6), normal: new THREE.Vector3(1, 0, 0) },
+    onExit: () => onExit?.(),
+  });
+
   // Urutan kursi untuk pengguna sungguhan: baris belakang dulu (dekat kamera).
   const SEAT_ORDER = [5, 6, 4, 7, 1, 2, 0, 3];
   const people = new Map(); // id -> {char, tag, seat, name, waveUntil, sayTimer}
@@ -134,16 +148,32 @@ export function createClassroom(container, { onExit } = {}) {
   let yaw = 0, pitch = 0, tYaw = 0, tPitch = 0, drag = null;
   const el = renderer.domElement;
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
-  function pickExit(e) {
+  function pickAt(e) {
     const r = el.getBoundingClientRect();
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
-    return ray.intersectObjects(exitDoor.hits, false).length > 0;
+    const hit = ray.intersectObjects([...exitDoor.hits, floor], false)[0];
+    if (!hit) return null;
+    return hit.object.userData.exit ? { exit: true } : { floor: hit.point };
+  }
+  function pickExit(e) { return !!pickAt(e)?.exit; }
+  function goWalk() {
+    if (view !== "walk") { view = "walk"; tYaw = tPitch = 0; onViewChange?.(); }
   }
   el.addEventListener("pointerdown", (e) => (drag = { x: e.clientX, y: e.clientY, yaw: tYaw, pitch: tPitch, moved: false }));
   el.addEventListener("pointerup", (e) => {
-    if (drag && !drag.moved && pickExit(e)) onExit?.();
+    if (!drag || drag.moved) return;
+    const h = pickAt(e);
+    if (h?.exit) {
+      if (walker.canWalk) { walker.walkToDoor(); goWalk(); } else onExit?.();
+    } else if (h?.floor && walker.canWalk) { walker.walkTo(h.floor); goWalk(); }
   });
+  const isShown = () => running && container.offsetParent !== null;
+  window.addEventListener("keydown", (e) => {
+    if (!isShown()) return;
+    if (walker.key(e, true, true)) { e.preventDefault(); goWalk(); }
+  });
+  window.addEventListener("keyup", (e) => walker.key(e, false));
   window.addEventListener("pointerup", () => (drag = null));
   window.addEventListener("pointermove", (e) => {
     if (!running) return;
@@ -180,12 +210,16 @@ export function createClassroom(container, { onExit } = {}) {
   function tick() {
     requestAnimationFrame(tick);
     if (!running) return;
-    const t = clock.getElapsedTime();
+    const dt = Math.min(clock.getDelta(), 0.05);
+    const t = clock.elapsedTime;
     const now = performance.now();
 
     yaw += (tYaw - yaw) * 0.08;
     pitch += (tPitch - pitch) * 0.08;
-    if (view === "board") {
+    const selfWalking = walker.update(dt, t);
+    if (view === "walk" && selfWalking) {
+      walker.camera(camTarget, lookTarget);
+    } else if (view === "board") {
       // Jarak kamera agar seluruh papan terlihat
       const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
       const dist = Math.max(((BH + 0.5) / 2) / tanV, ((BW + 0.5) / 2) / (tanV * camera.aspect));
@@ -216,6 +250,7 @@ export function createClassroom(container, { onExit } = {}) {
 
     const cheering = now < cheerUntil;
     seats.forEach((seat, i) => {
+      if (seat.person?.free) return;
       const s = seat.person ? seat.person.char : seat.npc;
       const u = s.userData;
       const waving = seat.person && now < seat.person.waveUntil;
@@ -252,6 +287,8 @@ export function createClassroom(container, { onExit } = {}) {
     },
     getBoardImage() { return boardCanvas.toDataURL("image/png"); },
     setView(v) { view = v; tYaw = tPitch = 0; },
+    hold(k, on) { walker.hold(k, on); if (on && walker.canWalk) goWalk(); },
+    sit() { walker.sit(); if (view === "walk") view = "board"; },
     getView() { return view; },
     talk(ms) { talkingUntil = performance.now() + ms; },
     stopTalk() { talkingUntil = 0; },
@@ -267,6 +304,7 @@ export function createClassroom(container, { onExit } = {}) {
       for (const [id, p] of people) {
         if (!ids.has(id)) {
           scene.remove(p.char);
+          if (p.self) walker.attach(null);
           p.seat.person = null;
           p.seat.npc.visible = false;
           people.delete(id);
@@ -285,6 +323,7 @@ export function createClassroom(container, { onExit } = {}) {
           p = { char, seat, name: "", self: !!info.self, waveUntil: 0, sayTimer: 0 };
           seat.person = p;
           people.set(info.id, p);
+          if (p.self) walker.attach(p);
         }
         if (p.name !== info.name) {
           p.name = info.name;
