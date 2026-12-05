@@ -609,3 +609,35 @@ input::placeholder, textarea::placeholder { color: #94a3b8 !important; -webkit-t
   .ai-ttt { grid-template-columns: repeat(3, 64px); }
   .ai-ttt button { width: 64px; height: 64px; }
 }
+
+/* Jendela PC ala Packet Tracer (simulator jaringan) */
+.pt-win { display: flex; flex-direction: column; border: 1px solid #b8c2d1; border-radius: 10px; overflow: hidden; background: #fff; box-shadow: 0 6px 18px rgba(15,23,42,.12); min-height: 0; flex: 1; }
+.pt-title { display: flex; justify-content: space-between; align-items: center; padding: 7px 12px; background: linear-gradient(#e9eef5, #d7dee8); font-weight: 700; border-bottom: 1px solid #b8c2d1; }
+.pt-title small { color: #64748b; font-weight: 500; }
+.pt-tabs { display: flex; gap: 2px; padding: 6px 8px 0; background: #eef2f7; border-bottom: 1px solid #cbd3df; }
+.pt-tabs button { border: 1px solid transparent; border-bottom: 0; background: none; padding: 6px 14px; border-radius: 6px 6px 0 0; font-size: .85rem; color: #374151; }
+.pt-tabs button.on { background: #fff; border-color: #cbd3df; font-weight: 700; margin-bottom: -1px; }
+.pt-body { padding: 12px; overflow: auto; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.pt-desktop { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 12px; padding: 6px; }
+.pt-app { display: grid; justify-items: center; gap: 6px; padding: 10px 6px; border: 1px solid transparent; border-radius: 10px; background: none; font-size: .78rem; color: #0f172a; text-align: center; }
+.pt-app:hover:not(:disabled) { background: #e0f2fe; border-color: #7dd3fc; }
+.pt-app.off { opacity: .4; }
+.pt-ico { width: 54px; height: 54px; display: grid; place-items: center; font-size: 28px; background: linear-gradient(#f8fafc, #dbe4ef); border: 1px solid #b8c2d1; border-radius: 10px; }
+.pt-appwin { display: flex; flex-direction: column; border: 1px solid #b8c2d1; border-radius: 8px; overflow: hidden; flex: 1; min-height: 0; }
+.pt-apptitle { display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; background: #f1f5f9; border-bottom: 1px solid #cbd3df; }
+.pt-x { border: 1px solid #cbd3df; background: #fff; border-radius: 4px; width: 26px; height: 24px; font-weight: 700; color: #b91c1c; padding: 0; }
+.pt-appwin .nx-term { flex: 1; border-radius: 0; }
+.pt-ipform { display: grid; gap: 8px; padding: 12px; }
+.pt-if { font-size: .85rem; color: #334155; }
+.pt-mode { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; padding: 6px 0; border-bottom: 1px solid #e2e6ef; margin-bottom: 4px; }
+.pt-field { display: grid; grid-template-columns: 130px minmax(0, 1fr); align-items: center; gap: 8px; font-size: .86rem; }
+.pt-field input { font: inherit; padding: 6px 8px; border: 1px solid #cbd3df; border-radius: 4px; min-width: 0; }
+.pt-field input:disabled { background: #f1f5f9; color: #64748b; }
+.pt-field input.bad { border-color: #ef4444; background: #fef2f2; }
+.pt-status { margin: 4px 0 0; font-size: .8rem; color: #475569; min-height: 1em; }
+.pt-cfg { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 10px; }
+.pt-cfgnav { display: grid; align-content: start; gap: 4px; font-size: .8rem; }
+.pt-cfgnav span { padding: 6px 8px; border-radius: 4px; }
+.pt-cfgnav span.on { background: #dbeafe; font-weight: 700; }
+.nx-physports { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+@media (max-width: 760px) { .pt-field { grid-template-columns: 1fr; gap: 3px; } .pt-cfg { grid-template-columns: 1fr; } .pt-win { flex: none; } }
