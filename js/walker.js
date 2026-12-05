@@ -54,6 +54,11 @@ export function createWalker({ bounds, obstacles = [], door, onExit }) {
       p.char.position.set(p.seat.pos.x, 0, p.seat.pos.z + 0.35);
       if (blocked(p.char.position.x, p.char.position.z)) p.char.position.z += 0.4;
     },
+    turn(d) {
+      if (!p || !p.free) return;
+      heading += d;
+      target = null; goingOut = false;
+    },
     walkTo(point) {
       if (!p) return;
       if (!p.free) this.standUp();

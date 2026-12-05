@@ -5,6 +5,7 @@ import { mat, makeCharacter, makeNameTag, lookFromId, SKIN, SHIRT, HAIR, HIJAB }
 import { BOARD_W, BOARD_H, parseBlocks, layoutBoard, drawBoard } from "./board.js";
 import { makeExitDoor } from "./exitdoor.js";
 import { createWalker } from "./walker.js";
+import { attachGestures } from "./gestures.js";
 
 export function createClassroom(container, { onExit, onViewChange } = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -160,7 +161,15 @@ export function createClassroom(container, { onExit, onViewChange } = {}) {
   function goWalk() {
     if (view !== "walk") { view = "walk"; tYaw = tPitch = 0; onViewChange?.(); }
   }
-  el.addEventListener("pointerdown", (e) => (drag = { x: e.clientX, y: e.clientY, yaw: tYaw, pitch: tPitch, moved: false }));
+  // Mouse & touchpad: roda/cubit untuk zoom, geser dua jari kiri-kanan untuk memutar
+  const gest = attachGestures(el, {
+    onTurn(dx) {
+      if (view === "walk" && walker.active) walker.turn(-dx * 0.006);
+      else tYaw = view === "orbit" ? tYaw - dx * 0.004 : THREE.MathUtils.clamp(tYaw - dx * 0.003, -0.7, 0.7);
+    },
+  });
+  let baseFov = 50;
+  el.addEventListener("pointerdown", (e) => (drag = { x: e.clientX, y: e.clientY, lastX: e.clientX, yaw: tYaw, pitch: tPitch, moved: false }));
   el.addEventListener("pointerup", (e) => {
     if (!drag || drag.moved) return;
     const h = pickAt(e);
@@ -185,7 +194,14 @@ export function createClassroom(container, { onExit, onViewChange } = {}) {
       }
       return;
     }
+    if (gest.pinching) { drag.moved = true; return; }
     if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 6) drag.moved = true;
+    if (view === "walk" && walker.active) {
+      // Seret ke kiri/kanan memutar badan avatar
+      walker.turn(-(e.clientX - drag.lastX) * 0.008);
+      drag.lastX = e.clientX;
+      return;
+    }
     tYaw = THREE.MathUtils.clamp(drag.yaw - (e.clientX - drag.x) * 0.004, -0.7, 0.7);
     tPitch = THREE.MathUtils.clamp(drag.pitch + (e.clientY - drag.y) * 0.003, -0.25, 0.35);
   });
@@ -198,7 +214,8 @@ export function createClassroom(container, { onExit, onViewChange } = {}) {
     if (!w || !h) return;
     renderer.setSize(w, h);
     camera.aspect = w / h;
-    camera.fov = w / h < 1 ? 60 : 50;
+    baseFov = w / h < 1 ? 60 : 50;
+    camera.fov = baseFov / gest.zoom;
     camera.updateProjectionMatrix();
   }
   new ResizeObserver(resize).observe(container);
@@ -221,7 +238,7 @@ export function createClassroom(container, { onExit, onViewChange } = {}) {
       walker.camera(camTarget, lookTarget);
     } else if (view === "board") {
       // Jarak kamera agar seluruh papan terlihat
-      const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+      const tanV = Math.tan(THREE.MathUtils.degToRad(baseFov / 2));
       const dist = Math.max(((BH + 0.5) / 2) / tanV, ((BW + 0.5) / 2) / (tanV * camera.aspect));
       const z = Math.min(BZ + dist, 6.4);
       camTarget.set(yaw * 6, BY + pitch * 1.5, z);
@@ -264,6 +281,7 @@ export function createClassroom(container, { onExit, onViewChange } = {}) {
       u.arms[0].rotation.z += ((cheering ? 2.9 : -0.12) - u.arms[0].rotation.z) * 0.15;
     });
 
+    gest.apply(camera, baseFov);
     renderer.render(scene, camera);
   }
   tick();
@@ -286,7 +304,7 @@ export function createClassroom(container, { onExit, onViewChange } = {}) {
       boardTex.needsUpdate = true;
     },
     getBoardImage() { return boardCanvas.toDataURL("image/png"); },
-    setView(v) { view = v; tYaw = tPitch = 0; },
+    setView(v) { view = v; tYaw = tPitch = 0; gest.reset(); },
     hold(k, on) { walker.hold(k, on); if (on && walker.canWalk) goWalk(); },
     sit() { walker.sit(); if (view === "walk") view = "board"; },
     getView() { return view; },
