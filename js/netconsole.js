@@ -1,6 +1,7 @@
 // "Simulator Jaringan" di layar laptop lab jaringan: merangkai kabel port ke port,
 // lalu mengonfigurasi router/switch lewat CLI dan PC lewat IP Configuration / Command Prompt.
-import { INVENTORY, CABLES, portKind, longName, ip2n, maskBits } from "./netsim.js";
+import { INVENTORY, CABLES, portKind, longName, ip2n, maskBits, nicOf } from "./netsim.js";
+import { MODELS, CABLE_MODELS, drawDevice, drawCable, modelOf, svgUrl } from "./nethw.js";
 import { createIos, createPcShell } from "./ios.js";
 
 function h(tag, attrs = {}, ...kids) {
@@ -28,7 +29,10 @@ const POS = {
   R1: [150, 90], R2: [450, 90], R3: [750, 90],
   SW1: [270, 270], SW2: [630, 270],
   PC1: [110, 440], PC2: [330, 440], PC3: [570, 440], PC4: [790, 440],
+  AP1: [450, 330], LAPTOP1: [450, 455],
 };
+// Warna kabel fisik (seperti kabel sebenarnya di lab)
+const PHYS_COLOR = { straight: "#2563eb", cross: "#dc2626", console: "#7dd3fc", serial: "#1f2937" };
 const STATE_COLOR = { up: "#22c55e", down: "#f59e0b", nolink: "#f59e0b", bad: "#ef4444" };
 
 export function createNetConsole(dialog, net, { getSteps, onClose } = {}) {
@@ -36,7 +40,9 @@ export function createNetConsole(dialog, net, { getSteps, onClose } = {}) {
   let pick = null; // {dev, port} ujung pertama kabel
   let selected = "PC1";
   let pcTab = "desktop"; // physical | config | desktop (seperti jendela PC di Packet Tracer)
-  let pcApp = null; // null (layar desktop) | "ip" | "cmd"
+  let pcApp = null; // null (layar desktop) | "ip" | "cmd" | "wifi"
+  let devTab = null; // tab jendela router/switch/AP: "cli" | "config" | "physical"
+  let view = "logic"; // logic (seperti Packet Tracer) | phys (bentuk fisik perangkat & kabel)
   const terms = {}; // dev -> {lines[], stack[], hist[], hi}
 
   dialog.innerHTML = "";
@@ -46,14 +52,15 @@ export function createNetConsole(dialog, net, { getSteps, onClose } = {}) {
   const devPanel = h("section", { class: "nx-dev" });
   const stepsEl = h("aside", { class: "cx-steps" });
   const portMenu = h("div", { class: "nx-ports", hidden: true });
+  const catalog = h("div", { class: "nx-catalog", hidden: true, role: "dialog", "aria-label": "Katalog perangkat lab" });
   const topo = h("div", { class: "nx-topo" }, toolbar, h("div", { class: "nx-canvas" }, svg, portMenu), notice);
   dialog.append(
     h("div", { class: "cx nx" },
       h("header", { class: "cx-top" },
         h("b", {}, "🔌 Simulator Jaringan"),
-        h("span", { class: "cx-region" }, "Lab Jaringan Komputer · 3 router, 2 switch, 4 PC"),
+        h("span", { class: "cx-region" }, "Lab Jaringan Komputer · 3 router Cisco 1941, 2 switch Catalyst 2960, 4 PC Dell, 1 access point TP-Link, 1 laptop"),
         h("button", { class: "cx-close", onclick: () => onClose?.() }, "Tutup laptop ✕")),
-      h("div", { class: "nx-body" }, topo, devPanel, stepsEl),
+      h("div", { class: "nx-body" }, topo, devPanel, stepsEl, catalog),
       h("footer", { class: "cx-foot" }, "Simulasi untuk belajar, terinspirasi Cisco Packet Tracer. Perintah CLI mengikuti gaya Cisco IOS (subset).")));
 
   let noticeTimer = 0;
@@ -67,17 +74,22 @@ export function createNetConsole(dialog, net, { getSteps, onClose } = {}) {
   // ---------- Toolbar ----------
   function renderTools() {
     toolbar.innerHTML = "";
-    const btn = (k, label, title) => h("button", { class: `nx-tool ${tool === k ? "on" : ""}`, title, onclick: () => { tool = k; pick = null; portMenu.hidden = true; renderTools(); drawTopo(); hint(); } }, label);
+    const btn = (k, label, title) => h("button", { class: `nx-tool ${tool === k ? "on" : ""}`, title, "data-tool": k, onclick: () => { tool = k; pick = null; portMenu.hidden = true; renderTools(); drawTopo(); hint(); } }, label);
     toolbar.append(
       btn("select", "👆 Pilih", "Klik perangkat untuk mengonfigurasi"),
       h("span", { class: "nx-sep" }, "Kabel:"),
-      ...Object.entries(CABLES).map(([k, c]) => btn(k, h("span", {}, h("i", { class: "nx-swatch", style: `background:${c.color}` }), c.label.split(" ")[0]), c.label)),
-      btn("cut", "✂️ Cabut", "Klik kabel untuk mencabutnya"));
+      ...Object.entries(CABLES).map(([k, c]) => btn(k, h("span", {}, h("i", { class: "nx-swatch", style: `background:${view === "phys" ? PHYS_COLOR[k] : c.color}` }), c.label.split(" ")[0]), `${c.label}: ${CABLE_MODELS[k].product}`)),
+      btn("cut", "✂️ Cabut", "Klik kabel untuk mencabutnya"),
+      h("span", { class: "nx-viewsw", role: "group", "aria-label": "Tampilan" },
+        h("button", { class: view === "logic" ? "on" : "", "data-view": "logic", onclick: () => { view = "logic"; pick = null; renderTools(); drawTopo(); hint(); } }, "🗺️ Logis"),
+        h("button", { class: view === "phys" ? "on" : "", "data-view": "phys", onclick: () => { view = "phys"; pick = null; portMenu.hidden = true; renderTools(); drawTopo(); hint(); } }, "🔧 Fisik")),
+      h("button", { class: "nx-tool", id: "nx-catalog-btn", onclick: () => openCatalog() }, "📦 Katalog"));
   }
   function hint() {
     if (tool === "select") say("Klik perangkat untuk membuka CLI (router/switch) atau Desktop (PC).", true);
     else if (tool === "cut") say("Klik kabel yang ingin dicabut.", true);
-    else say(pick ? `Ujung pertama: ${pick.dev} ${pick.port}. Sekarang klik perangkat kedua.` : `Kabel ${CABLES[tool].label}: klik perangkat pertama, lalu pilih port.`, true);
+    else if (view === "phys") say(pick ? `Ujung pertama tercolok di ${pick.dev} ${pick.port}. Sekarang klik port tujuan.` : `${CABLE_MODELS[tool].name} (${CABLE_MODELS[tool].product}). Klik port pertama di gambar perangkat.`, true);
+    else say(pick ? `Ujung pertama: ${pick.dev} ${pick.port}. Sekarang klik perangkat kedua.` : `${CABLE_MODELS[tool].name}: klik perangkat pertama, lalu pilih port.`, true);
   }
 
   // ---------- Topologi ----------
@@ -93,6 +105,11 @@ export function createNetConsole(dialog, net, { getSteps, onClose } = {}) {
       g.append(s("path", { d: "M-14 -16 L14 -8 M14 -16 L-14 -8", stroke: "#fff", "stroke-width": 3, "stroke-linecap": "round" }));
     } else if (t === "switch") {
       g.append(s("rect", { x: -40, y: -14, width: 80, height: 28, rx: 4, fill: "#1d4ed8" }), s("path", { d: "M-24 -5 H20 l-6 -5 M24 5 H-20 l6 5", stroke: "#fff", "stroke-width": 3, fill: "none", "stroke-linecap": "round" }));
+    } else if (t === "ap") {
+      g.append(s("ellipse", { cx: 0, cy: 0, rx: 30, ry: 12, fill: "#e2e8f0", stroke: "#94a3b8", "stroke-width": 2 }), s("circle", { cx: 0, cy: -1, r: 4, fill: "#22c55e" }));
+      for (const r of [12, 20]) g.append(s("path", { d: `M${-r} ${-10 - r / 2} q${r} ${-r * 0.8} ${2 * r} 0`, stroke: "#0ea5e9", "stroke-width": 3, fill: "none", "stroke-linecap": "round" }));
+    } else if (id.startsWith("LAPTOP")) {
+      g.append(s("rect", { x: -24, y: -22, width: 48, height: 30, rx: 3, fill: "#1f2937" }), s("rect", { x: -20, y: -18, width: 40, height: 22, fill: "#93c5fd" }), s("path", { d: "M-32 10 h64 l-6 8 h-52 z", fill: "#475569" }));
     } else {
       g.append(s("rect", { x: -26, y: -24, width: 52, height: 34, rx: 4, fill: "#334155" }), s("rect", { x: -21, y: -19, width: 42, height: 24, fill: "#93c5fd" }), s("rect", { x: -8, y: 10, width: 16, height: 6, fill: "#334155" }), s("rect", { x: -20, y: 16, width: 40, height: 4, rx: 2, fill: "#475569" }));
     }
@@ -100,7 +117,20 @@ export function createNetConsole(dialog, net, { getSteps, onClose } = {}) {
   }
   function drawTopo() {
     svg.innerHTML = "";
+    dialog.classList.toggle("nx-physmode", view === "phys");
+    if (view === "phys") return drawPhys();
+    svg.setAttribute("viewBox", "0 0 900 520");
     svg.append(s("rect", { x: 0, y: 0, width: 900, height: 520, fill: "#f8fafc" }));
+    // Sambungan WiFi (garis putus-putus biru muda)
+    for (const id of Object.keys(INVENTORY)) {
+      const ap = net.assocOf(id);
+      if (!ap) continue;
+      const [x1, y1] = POS[id], [x2, y2] = POS[ap];
+      svg.append(s("line", { x1, y1, x2, y2, stroke: "#0ea5e9", "stroke-width": 2.5, "stroke-dasharray": "3 6", "stroke-linecap": "round" }));
+      const t = s("text", { x: (x1 + x2) / 2 + 8, y: (y1 + y2) / 2, class: "nx-port" });
+      t.textContent = `WiFi: ${net.dev(ap).ssid}`;
+      svg.append(t);
+    }
     // Kabel
     const used = {};
     for (const l of net.state.links) {
@@ -162,7 +192,108 @@ export function createNetConsole(dialog, net, { getSteps, onClose } = {}) {
       svg.append(g);
     }
   }
+
+  // ---------- Tampilan fisik: gambar panel perangkat sebenarnya, kabel tercolok di port ----------
+  // Tata letak: rak (3 router Cisco 1941, 2 switch Catalyst 2960) di kiri, PC/AP/laptop di kanan.
+  const PHYS = (() => {
+    const L = {}, place = (id, x, y, sc) => { const d = drawDevice(id, INVENTORY[id].type); L[id] = { x, y, sc, d, url: svgUrl(d.svg) }; };
+    place("R1", 30, 14, 0.6); place("R2", 30, 128, 0.6); place("R3", 30, 242, 0.6);
+    place("SW1", 30, 372, 0.6); place("SW2", 30, 440, 0.6);
+    ["PC1", "PC2", "PC3", "PC4"].forEach((id, i) => place(id, 588 + i * 76, 14, 0.36));
+    place("AP1", 600, 200, 0.5); place("LAPTOP1", 760, 204, 0.5);
+    return L;
+  })();
+  const portXY = (dev, port) => {
+    const P = PHYS[dev], q = P?.d.ports[port];
+    if (!q) return null;
+    return { x: P.x + (q.x + q.w / 2) * P.sc, y: P.y + (q.y + q.h / 2) * P.sc, w: q.w * P.sc, h: q.h * P.sc, left: P.x + q.x * P.sc, top: P.y + q.y * P.sc };
+  };
+  function drawPhys() {
+    svg.setAttribute("viewBox", "0 0 900 560");
+    svg.append(s("rect", { x: 0, y: 0, width: 900, height: 560, fill: "#eef2f6" }));
+    // rak 19 inci
+    svg.append(s("rect", { x: 14, y: 4, width: 560, height: 516, rx: 6, fill: "#111827" }), s("rect", { x: 22, y: 8, width: 544, height: 508, fill: "#1f2937" }));
+    const lbl = (x, y, t, cls = "nx-phys-lbl") => { const e = s("text", { x, y, class: cls }); e.textContent = t; svg.append(e); };
+    lbl(294, 548, "Rak 19″: router Cisco 1941 (panel belakang) & switch Catalyst 2960 (panel depan)");
+    lbl(735, 190, "PC Dell OptiPlex 7010 (panel belakang)");
+    lbl(735, 324, "Access point TP-Link EAP225  ·  Laptop ThinkPad");
+    svg.append(s("rect", { x: 584, y: 336, width: 304, height: 190, rx: 8, fill: "#fff", stroke: "#cbd5e1" }));
+    const help = ["Cara memasang kabel:", "1. Pilih jenis kabel di toolbar.", "2. Klik port pertama (kotak RJ45/serial/console).", "3. Klik port kedua.", "Lampu hijau = link aktif, oranye = port", "mati (shutdown), merah = kabel salah.", "Klik gambar perangkat untuk membuka jendelanya."];
+    help.forEach((t, i) => lbl(598, 360 + i * 22, t, i ? "nx-phys-help" : "nx-phys-help b"));
+    const hots = [];
+    for (const [id, P] of Object.entries(PHYS)) {
+      const g = s("g", { class: `nx-phys-dev ${selected === id ? "sel" : ""}`, "data-dev": id });
+      g.append(s("image", { href: P.url, x: P.x, y: P.y, width: P.d.w * P.sc, height: P.d.h * P.sc }));
+      const t = s("title"); t.textContent = `${id}: ${modelOf(id, INVENTORY[id].type).model}`; g.append(t);
+      g.addEventListener("click", (e) => { e.stopPropagation(); if (tool === "select" || tool === "cut") clickDevice(id, e); else say("Klik tepat pada port (kotak konektor) untuk mencolokkan kabel.", false); });
+      svg.append(g);
+      // titik klik setiap port + lampu status
+      for (const port of Object.keys(P.d.ports)) {
+        if (portKind(port) === "wifi") continue;
+        const q = portXY(id, port);
+        const busy = !!net.peerOf(id, port);
+        const fits = tool === "select" || tool === "cut" || portKind(port) === (tool === "console" ? "console" : tool === "serial" ? "serial" : "eth");
+        const hot = s("rect", { x: q.left - 2, y: q.top - 2, width: q.w + 4, height: q.h + 4, rx: 3, class: `nx-phys-port ${pick?.dev === id && pick.port === port ? "pick" : ""} ${tool !== "select" && tool !== "cut" && fits && !busy ? "can" : ""}`, "data-port": `${id}|${port}`, tabindex: 0 });
+        const tt = s("title"); tt.textContent = `${id} ${longName(port)}${busy ? " (terpakai)" : ""}`; hot.append(tt);
+        const act = (e) => { e.stopPropagation(); clickPhysPort(id, port); };
+        hot.addEventListener("click", act);
+        hot.addEventListener("keydown", (e) => { if (e.key === "Enter") act(e); });
+        hots.push(hot);
+      }
+    }
+    // kabel: kurva melengkung ke bawah, warna sesuai kabel sebenarnya
+    for (const l of net.state.links) {
+      const A = portXY(l.a.dev, l.a.port), B = portXY(l.b.dev, l.b.port);
+      if (!A || !B) continue;
+      const sag = 40 + Math.min(120, Math.abs(A.x - B.x) * 0.15 + Math.abs(A.y - B.y) * 0.1);
+      const d = `M${A.x} ${A.y} C ${A.x} ${A.y + sag}, ${B.x} ${B.y + sag}, ${B.x} ${B.y}`;
+      const g = s("g", { class: "nx-link nx-phys-cable", tabindex: 0, "pointer-events": tool === "cut" || tool === "select" ? null : "none" });
+      g.append(s("path", { d, stroke: "transparent", "stroke-width": 14, fill: "none" }));
+      g.append(s("path", { d, stroke: "#0b1220", "stroke-width": 6.5, fill: "none", opacity: 0.35 }));
+      g.append(s("path", { d, stroke: PHYS_COLOR[l.cable], "stroke-width": l.cable === "serial" ? 5.5 : 4.5, fill: "none", "stroke-linecap": "round" }));
+      for (const [end, P] of [[l.a, A], [l.b, B]]) {
+        // badan konektor yang tercolok + lampu port
+        g.append(s("rect", { x: P.x - P.w / 2 + 1, y: P.y - P.h / 2 + 1, width: P.w - 2, height: P.h - 2, rx: 2, fill: l.cable === "serial" ? "#6b7280" : l.cable === "console" ? "#bae6fd" : "#e0ecf7", stroke: PHYS_COLOR[l.cable], "stroke-width": 1.5, opacity: 0.95 }));
+        const st = net.portState(end.dev, end.port);
+        g.append(s("circle", { cx: P.x + P.w / 2 + 3, cy: P.y - P.h / 2 - 1, r: 3.2, fill: STATE_COLOR[st] || "#f59e0b", stroke: "#fff", "stroke-width": 1 }));
+      }
+      const t = s("title"); t.textContent = `${l.a.dev} ${l.a.port} ↔ ${l.b.dev} ${l.b.port} (${CABLE_MODELS[l.cable].name})`; g.append(t);
+      g.addEventListener("click", (e) => { e.stopPropagation(); clickLink(l); });
+      svg.append(g);
+    }
+    // titik port di atas kabel agar tetap bisa diklik
+    hots.forEach((x) => svg.append(x));
+    // WiFi: gelombang dari AP ke laptop yang tersambung
+    for (const id of Object.keys(INVENTORY)) {
+      const ap = net.assocOf(id);
+      if (!ap || !PHYS[id]) continue;
+      const a = PHYS[ap], b = PHYS[id];
+      const ax = a.x + 48, ay = a.y + 50, bx = b.x + 65, by = b.y + 35;
+      svg.append(s("path", { d: `M${ax} ${ay} Q ${(ax + bx) / 2} ${ay - 60} ${bx} ${by}`, stroke: "#0ea5e9", "stroke-width": 3, "stroke-dasharray": "2 7", fill: "none", "stroke-linecap": "round" }));
+      lbl((ax + bx) / 2, ay - 40, `📶 ${net.dev(ap).ssid}`, "nx-phys-wifi");
+    }
+  }
+  function clickPhysPort(id, port) {
+    if (tool === "select") { clickDevice(id); return; }
+    if (tool === "cut") {
+      if (!net.peerOf(id, port)) return say(`${id} ${port} tidak terpasang kabel.`, false);
+      const pe = net.peerOf(id, port);
+      net.disconnect(id, port);
+      say(`Kabel ${id} ${port} ↔ ${pe.dev} ${pe.port} dicabut.`, true);
+      return;
+    }
+    const want = tool === "console" ? "console" : tool === "serial" ? "serial" : "eth";
+    if (net.peerOf(id, port)) return say(`${id} ${port} sudah terpasang kabel. Cabut dulu dengan ✂️ Cabut.`, false);
+    if (portKind(port) !== want) return say(`Konektor ${CABLE_MODELS[tool].name} tidak muat di port ${longName(port)}.`, false);
+    choosePort(id, port);
+  }
   svg.addEventListener("click", () => { portMenu.hidden = true; });
+  let pointerDown = false, drawPending = false;
+  svg.addEventListener("pointerdown", () => { pointerDown = true; });
+  window.addEventListener("pointerup", () => {
+    pointerDown = false;
+    if (drawPending) { drawPending = false; setTimeout(() => { if (dialog.open) drawTopo(); }, 0); }
+  });
 
   function clickLink(l) {
     const info = `${l.a.dev} ${l.a.port} ↔ ${l.b.dev} ${l.b.port} (${CABLES[l.cable].label})`;
@@ -171,7 +302,7 @@ export function createNetConsole(dialog, net, { getSteps, onClose } = {}) {
     say(`Kabel ${info} dicabut.`, true);
   }
   function clickDevice(id, e) {
-    if (tool === "select" || tool === "cut") { if (id !== selected) { pcTab = "desktop"; pcApp = null; } selected = id; portMenu.hidden = true; drawTopo(); renderDev(); return; }
+    if (tool === "select" || tool === "cut") { if (id !== selected) { pcTab = "desktop"; pcApp = null; devTab = null; } selected = id; portMenu.hidden = true; drawTopo(); renderDev(); return; }
     // mode kabel: tampilkan pilihan port
     const want = tool === "console" ? "console" : tool === "serial" ? "serial" : "eth";
     const ports = INVENTORY[id].ports;
@@ -320,50 +451,135 @@ export function createNetConsole(dialog, net, { getSteps, onClose } = {}) {
     const id = selected;
     const D = net.dev(id);
     devPanel.innerHTML = "";
-    const type = { pc: "PC", switch: "Switch Layer 2 (24 port, ditampilkan 8 + 2 uplink)", router: "Router (2 GigabitEthernet, 2 Serial)" }[D.type];
     const ports = INVENTORY[id].ports.map((p) => {
+      if (portKind(p) === "wifi") {
+        const ap = net.assocOf(id);
+        return h("li", { class: `nx-pst ${ap ? "up" : "free"}` }, h("b", {}, "Wireless0"), ap ? ` → WiFi ${net.dev(ap).ssid} (${ap})` : " (belum tersambung WiFi)");
+      }
       const pe = net.peerOf(id, p);
       const st = pe ? net.portState(id, p) : "nolink";
-      return h("li", { class: `nx-pst ${pe ? st : "free"}` }, h("b", {}, p), pe ? ` → ${pe.dev} ${pe.port}` : " (kosong)");
+      return h("li", { class: `nx-pst ${pe ? st : "free"}` }, h("b", {}, longName(p)), pe ? ` → ${pe.dev} ${pe.port} (${CABLE_MODELS[pe.link.cable].name})` : " (kosong)");
     });
-    devPanel.append(
-      h("div", { class: "nx-devhead" }, h("h3", {}, `${hostLabel(id)}${hostLabel(id) !== id ? ` (${id})` : ""}`), h("small", {}, type)),
-      h("details", { class: "nx-portsbox" }, h("summary", {}, "Port & kabel"), h("ul", {}, ports)));
-    if (D.type === "pc") {
-      devPanel.innerHTML = "";
-      devPanel.append(pcWindow(id, ports));
-    } else {
-      devPanel.append(h("p", { class: "cx-muted nx-cli-hint" }, "CLI: mulai dengan ", h("code", {}, "enable"), " lalu ", h("code", {}, "configure terminal"), ". Ketik ", h("code", {}, "?"), " untuk bantuan."), terminalView(id));
-    }
+    if (D.type === "pc") { devPanel.append(pcWindow(id, ports)); return; }
+    const tabs = D.type === "ap" ? [["physical", "Physical"], ["config", "Config"]] : [["physical", "Physical"], ["cli", "CLI"]];
+    if (!tabs.some(([k]) => k === devTab)) devTab = tabs[1][0];
+    const M = modelOf(id, D.type);
+    const win = h("div", { class: "pt-win" },
+      h("div", { class: "pt-title" }, h("span", {}, D.type === "router" ? "🛜 " : D.type === "switch" ? "🔀 " : "📶 ", hostLabel(id), hostLabel(id) !== id ? ` (${id})` : ""), h("small", {}, M.model)),
+      h("div", { class: "pt-tabs" }, tabs.map(([k, label]) => h("button", { class: devTab === k ? "on" : "", "data-pctab": k, onclick: () => { devTab = k; renderDev(); } }, label))));
+    const body = h("div", { class: "pt-body" });
+    win.append(body);
+    if (devTab === "physical") body.append(physTab(id, ports));
+    else if (devTab === "config") body.append(apForm(id));
+    else body.append(h("p", { class: "cx-muted nx-cli-hint" }, "CLI: mulai dengan ", h("code", {}, "enable"), " lalu ", h("code", {}, "configure terminal"), ". Ketik ", h("code", {}, "?"), " untuk bantuan."), terminalView(id));
+    devPanel.append(win);
   }
-  // Jendela PC ala Packet Tracer: tab Physical / Config / Desktop; Desktop berisi ikon aplikasi
+  // Tab Physical: gambar perangkat sebenarnya + spesifikasi + daftar port
+  function physTab(id, ports) {
+    const D = net.dev(id), M = modelOf(id, D.type), d = drawDevice(id, D.type);
+    return h("div", { class: "nx-physinfo" },
+      h("img", { src: svgUrl(d.svg), alt: `Gambar ${M.model}`, class: "nx-physimg" }),
+      h("h4", {}, `${M.brand} · ${M.model}`), h("small", { class: "cx-muted" }, M.sku),
+      h("ul", { class: "nx-specs" }, M.specs.map((t) => h("li", {}, t))),
+      M.note ? h("p", { class: "cx-muted" }, "ℹ️ ", M.note) : null,
+      h("h4", {}, "Port & kabel terpasang"), h("ul", { class: "nx-physports" }, ports));
+  }
+  // Konfigurasi access point (tab Config, seperti Packet Tracer): SSID, kanal, keamanan
+  function apForm(id) {
+    const D = net.dev(id);
+    const f = h("form", { class: "nx-ipform pt-ipform" });
+    const fld = (label, name, val, attrs = {}) => h("label", { class: "pt-field" }, h("span", {}, label), h("input", { name, value: val || "", autocomplete: "off", spellcheck: "false", ...attrs }));
+    const chan = h("select", { name: "channel" }, [1, 6, 11, 36, 40, 44, 48].map((c) => h("option", { value: c, selected: +D.channel === c }, `${c} (${c < 14 ? "2,4" : "5"} GHz)`)));
+    f.append(
+      h("div", { class: "pt-if" }, "Interface ", h("b", {}, "Port 1 (Wireless)")),
+      h("label", { class: "cx-check" }, h("input", { type: "checkbox", name: "power", checked: D.power }), "Port Status: On"),
+      fld("SSID", "ssid", D.ssid, { maxlength: 32, placeholder: "mis. LAB-JK" }),
+      h("label", { class: "pt-field" }, h("span", {}, "Channel"), chan),
+      h("div", { class: "pt-mode" }, h("b", {}, "Authentication"),
+        h("label", { class: "cx-check" }, h("input", { type: "radio", name: "sec", value: "open", checked: D.security !== "wpa2" }), "Disabled"),
+        h("label", { class: "cx-check" }, h("input", { type: "radio", name: "sec", value: "wpa2", checked: D.security === "wpa2" }), "WPA2-PSK")),
+      fld("PSK Pass Phrase", "pass", D.pass, { type: "text", placeholder: "minimal 8 karakter" }),
+      h("p", { class: "pt-status" }, `Klien tersambung: ${net.clientsOf(id).join(", ") || "-"}`));
+    const apply = () => {
+      const ssid = f.elements.ssid.value.trim(), sec = f.elements.sec.value, pass = f.elements.pass.value;
+      f.elements.pass.disabled = sec !== "wpa2";
+      if (sec === "wpa2" && pass && pass.length < 8) { say("Pass phrase WPA2 minimal 8 karakter.", false); return; }
+      net.apConfig(id, { ssid, security: sec === "wpa2" && pass.length >= 8 ? "wpa2" : sec === "wpa2" ? D.security : "open", pass: sec === "wpa2" ? pass : "", channel: +f.elements.channel.value, power: f.elements.power.checked });
+      say(`${id}: SSID ${ssid || "(kosong)"}, ${D.security === "wpa2" ? "WPA2-PSK" : "tanpa password"}, kanal ${D.channel}.`, true);
+    };
+    f.addEventListener("change", apply);
+    f.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); apply(); } });
+    f.addEventListener("submit", (e) => e.preventDefault());
+    setTimeout(() => { f.elements.pass.disabled = f.elements.sec.value !== "wpa2"; }, 0);
+    return f;
+  }
+  // Aplikasi "PC Wireless" di laptop: pilih jaringan WiFi lalu masukkan password
+  function wifiApp(id) {
+    const D = net.dev(id);
+    const cur = net.assocOf(id);
+    const nets = Object.values(net.state.devices).filter((x) => x.type === "ap" && x.power && x.ssid);
+    const box = h("div", { class: "pt-ipform" },
+      h("p", { class: "pt-status" }, cur ? `✅ Tersambung ke ${net.dev(cur).ssid} (sinyal kuat)` : D.wifi?.ssid ? `❌ Gagal tersambung ke ${D.wifi.ssid}` : "Belum tersambung ke jaringan WiFi."));
+    if (cur) box.append(h("button", { class: "cx-btn ghost small", type: "button", onclick: () => { net.wifiDisconnect(id); say(`${id} memutus WiFi.`, true); renderDev(); } }, "Putuskan"));
+    box.append(h("b", {}, "Jaringan tersedia"));
+    if (!nets.length) box.append(h("p", { class: "cx-muted" }, "Tidak ada jaringan. Atur SSID di access point dulu (tab Config pada AP1)."));
+    for (const n of nets) {
+      const pass = h("input", { type: "password", placeholder: n.security === "wpa2" ? "Password WiFi" : "Tanpa password", disabled: n.security !== "wpa2", "aria-label": `Password ${n.ssid}`, "data-ssid-pass": n.ssid });
+      box.append(h("div", { class: "nx-wifi" },
+        h("span", {}, `📶 ${n.ssid}`, h("small", {}, n.security === "wpa2" ? " 🔒 WPA2-PSK" : " terbuka", ` · kanal ${n.channel}`)),
+        pass,
+        h("button", { class: "cx-btn small", type: "button", "data-ssid": n.ssid, onclick: () => {
+          const r = net.wifiConnect(id, n.ssid, pass.value);
+          say(r.ok ? `${id} tersambung ke ${n.ssid} lewat ${r.ap}.` : r.reason === "auth" ? `Password WiFi ${n.ssid} salah.` : "SSID tidak ditemukan.", r.ok);
+          renderDev();
+        } }, "Connect")));
+    }
+    return box;
+  }
+  // Jendela PC/laptop ala Packet Tracer: tab Physical / Config / Desktop; Desktop berisi ikon aplikasi
   function pcWindow(id, ports) {
+    const lap = nicOf(id) === "Wlan0";
+    const ifn = lap ? "Wireless0" : "FastEthernet0";
+    const M = modelOf(id, "pc");
     const tabBtn = (k, label) => h("button", { class: pcTab === k ? "on" : "", "data-pctab": k, onclick: () => { pcTab = k; renderDev(); } }, label);
     const win = h("div", { class: "pt-win" },
-      h("div", { class: "pt-title" }, h("span", {}, "🖥️ ", id), h("small", {}, "PC")),
+      h("div", { class: "pt-title" }, h("span", {}, lap ? "💻 " : "🖥️ ", id), h("small", {}, M.model)),
       h("div", { class: "pt-tabs" }, tabBtn("physical", "Physical"), tabBtn("config", "Config"), tabBtn("desktop", "Desktop")));
     const body = h("div", { class: "pt-body" });
     win.append(body);
     if (pcTab === "physical") {
-      body.append(h("p", { class: "cx-muted" }, "Port fisik PC dan kabel yang terpasang."), h("ul", { class: "nx-physports" }, ports));
+      body.append(physTab(id, ports));
     } else if (pcTab === "config") {
-      body.append(h("div", { class: "pt-cfg" }, h("div", { class: "pt-cfgnav" }, h("b", {}, "INTERFACE"), h("span", { class: "on" }, "FastEthernet0")), ipForm(id, "FastEthernet0")));
+      body.append(h("div", { class: "pt-cfg" }, h("div", { class: "pt-cfgnav" }, h("b", {}, "INTERFACE"), h("span", { class: "on" }, ifn)), ipForm(id, ifn)));
     } else if (!pcApp) {
       const app = (k, icon, label, ok = true) => h("button", { class: `pt-app ${ok ? "" : "off"}`, "data-app": k, disabled: !ok, title: ok ? label : "Tidak dipakai di lab ini", onclick: () => { pcApp = k; renderDev(); } }, h("span", { class: "pt-ico" }, icon), label);
       body.append(h("div", { class: "pt-desktop" },
         app("ip", "🌐", "IP Configuration"),
         app("cmd", "⌨️", "Command Prompt"),
+        app("wifi", "📶", "PC Wireless", lap),
         app("web", "🧭", "Web Browser", false),
         app("term", "🖧", "Terminal", false),
-        app("mail", "✉️", "Email", false),
         app("text", "📝", "Text Editor", false)));
     } else {
-      const title = pcApp === "ip" ? "IP Configuration" : "Command Prompt";
+      const title = { ip: "IP Configuration", cmd: "Command Prompt", wifi: "PC Wireless" }[pcApp];
       body.append(h("div", { class: "pt-appwin" },
         h("div", { class: "pt-apptitle" }, h("b", {}, title), h("button", { class: "pt-x", "aria-label": `Tutup ${title}`, onclick: () => { pcApp = null; renderDev(); } }, "X")),
-        pcApp === "ip" ? ipForm(id, "FastEthernet0") : terminalView(id)));
+        pcApp === "ip" ? ipForm(id, ifn) : pcApp === "wifi" ? wifiApp(id) : terminalView(id)));
     }
     return win;
+  }
+  // ---------- Katalog perangkat & kabel ----------
+  function openCatalog() {
+    catalog.innerHTML = "";
+    const devs = [["R1", "router"], ["SW1", "switch"], ["PC1", "pc"], ["LAPTOP1", "pc"], ["AP1", "ap"]];
+    catalog.append(
+      h("div", { class: "nx-cat-head" }, h("b", {}, "📦 Katalog perangkat & kabel lab"), h("button", { class: "pt-x", "aria-label": "Tutup katalog", onclick: () => (catalog.hidden = true) }, "X")),
+      h("div", { class: "nx-cat-body" },
+        h("h3", {}, "Perangkat"),
+        devs.map(([id, t]) => { const M = modelOf(id, t); return h("div", { class: "nx-cat-item" }, h("img", { src: svgUrl(drawDevice(id, t).svg), alt: M.model }), h("div", {}, h("b", {}, `${M.brand} · ${M.model}`), h("small", { class: "cx-muted" }, ` ${M.sku}`), h("ul", { class: "nx-specs" }, M.specs.map((x) => h("li", {}, x))))); }),
+        h("h3", {}, "Kabel & koneksi"),
+        Object.entries(CABLE_MODELS).map(([k, c]) => h("div", { class: "nx-cat-item" }, h("img", { src: svgUrl(drawCable(k)), alt: c.name }), h("div", {}, h("b", {}, c.name), h("p", {}, c.product), h("p", { class: "cx-muted" }, `Standar: ${c.standard}`), h("p", { class: "cx-muted" }, `Dipakai untuk: ${c.use}`))))));
+    catalog.hidden = false;
   }
   // Isian IP seperti Packet Tracer: tidak ada tombol simpan, nilai langsung dipakai saat pindah kolom / Enter
   function ipForm(id, ifname) {
@@ -433,7 +649,7 @@ export function createNetConsole(dialog, net, { getSteps, onClose } = {}) {
     stepsEl.append(
       h("details", { open: window.innerWidth > 900 },
         h("summary", {}, h("small", {}, d.label), h("b", {}, d.title)),
-        h("ol", {}, d.steps.map((st) => h("li", { class: st.done ? "done" : "" }, h("span", { class: "tick" }, st.done ? "✓" : ""), h("div", {}, h("span", { html: st.text }), st.dev && !st.done ? h("button", { class: "cx-where", onclick: () => { tool = "select"; selected = st.dev; if (st.tab) { pcTab = "desktop"; pcApp = st.tab; } renderAll(); } }, `→ buka ${st.dev}`) : null)))),
+        h("ol", {}, d.steps.map((st) => h("li", { class: st.done ? "done" : "" }, h("span", { class: "tick" }, st.done ? "✓" : ""), h("div", {}, h("span", { html: st.text }), st.dev && !st.done ? h("button", { class: "cx-where", onclick: () => { tool = "select"; selected = st.dev; devTab = null; if (st.tab) { pcTab = "desktop"; pcApp = st.tab; } renderAll(); } }, `→ buka ${st.dev}`) : null)))),
         d.complete ? h("p", { class: "cx-done" }, "🎉 Praktikum selesai! Tutup laptop untuk lanjut.") : null));
   }
 
@@ -442,7 +658,9 @@ export function createNetConsole(dialog, net, { getSteps, onClose } = {}) {
   net.subscribe((_, ev) => {
     if (!dialog.open) return;
     if (ev.type === "reset") { for (const k of Object.keys(terms)) delete terms[k]; renderAll(); return; }
-    drawTopo();
+    // Saat tombol mouse sedang ditekan di kanvas (mis. isian form tersimpan karena kehilangan fokus),
+    // tunda gambar ulang agar klik pada perangkat tidak hilang.
+    if (pointerDown) drawPending = true; else drawTopo();
     renderSteps();
     // Jangan render ulang panel bila sedang mengetik di terminal/form
     const f = document.activeElement;

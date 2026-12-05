@@ -17,6 +17,10 @@ const hasRoute = (s, r, net, type) => s.$.routes(r).some((x) => x.net === net &&
 const pcVlan = (s, pc) => { const p = s.$.peerOf(pc, "Fa0"); const i = p && s.devices[p.dev].ifaces[p.port]; return i && i.mode !== "trunk" ? i.vlan : null; };
 const sub = (s, name, vlan, ip) => { const i = s.devices.R1.ifaces[name]; return !!i && i.encap === vlan && i.ip === ip && i.mask === "255.255.255.0" && !i.shutdown; };
 
+// Teks langkah praktikum jaringan: perintah ditulis lengkap satu per baris, diikuti artinya
+const cmd = (...lines) => "<br>" + lines.map((l) => `<code>${l}</code>`).join("<br>");
+const why = (t) => `<br><small>💡 ${t}</small>`;
+
 export const COURSES = [
   {
     id: "cloud-computing",
@@ -481,7 +485,7 @@ print(luas_persegi(5))   # 25</pre>
     room: "netlab",
     description:
       "Belajar jaringan komputer dari kabel sampai routing, lalu praktik merangkai kabel dan mengonfigurasi router & switch ala Cisco lewat laptop di lab jaringan.",
-    resetText: "Semua kabel dicabut, dan semua konfigurasi PC, switch, serta router kembali ke kondisi pabrik.",
+    resetText: "Semua kabel dicabut, WiFi diputus, dan semua konfigurasi PC, laptop, switch, router, serta access point kembali ke kondisi pabrik.",
     // Praktikum: dikerjakan di Simulator Jaringan (laptop di meja praktik). Urutan lab
     // mengikuti alur CCNA dasar. Pengecekan otomatis memakai s.$ (API simulator).
     practicums: [
@@ -491,9 +495,9 @@ print(luas_persegi(5))   # 25</pre>
         say: "Praktikum pertama: merangkai jaringan lokal. Sambungkan dua PC ke switch dengan kabel yang tepat, beri alamat IP, lalu uji dengan ping. Buka laptop di meja praktik.",
         intro: "Rangkai LAN dengan satu switch dan dua PC. Pilih jenis kabel di toolbar, klik perangkat pertama lalu pilih port, kemudian klik perangkat kedua.",
         steps: [
-          { text: "Sambungkan <b>PC1</b> dan <b>PC2</b> ke <b>SW1</b> dengan kabel yang tepat (PC ke switch = <i>straight-through</i>)", check: (s) => linked(s, "PC1", "SW1") && linked(s, "PC2", "SW1") },
-          { text: "Atur IP <b>PC1</b> = <code>192.168.1.10</code> dan <b>PC2</b> = <code>192.168.1.11</code>, mask <code>255.255.255.0</code> (Desktop → IP Configuration)", dev: "PC1", tab: "ip", check: (s) => pcIp(s, "PC1", "192.168.1.10") && pcIp(s, "PC2", "192.168.1.11") },
-          { text: "Dari Command Prompt PC1, jalankan <code>ping 192.168.1.11</code> sampai mendapat <i>Reply</i>", dev: "PC1", tab: "cmd", check: (s) => s.$.pinged("PC1", "192.168.1.11") },
+          { text: `Pilih kabel <b>Straight-through</b> di toolbar, lalu sambungkan <b>PC1 Fa0 → SW1 Fa0/1</b> dan <b>PC2 Fa0 → SW1 Fa0/2</b>.${why("PC dan switch adalah perangkat berbeda jenis, jadi memakai kabel UTP straight-through (T568B di kedua ujung).")}`, check: (s) => linked(s, "PC1", "SW1") && linked(s, "PC2", "SW1") },
+          { text: `Klik <b>PC1</b> → tab <b>Desktop</b> → <b>IP Configuration</b> → pilih Static, isi IPv4 Address <code>192.168.1.10</code> dan Subnet Mask <code>255.255.255.0</code>. Ulangi untuk <b>PC2</b> dengan <code>192.168.1.11</code>.${why("Dua PC hanya bisa saling bicara langsung bila berada di jaringan yang sama (192.168.1.x dengan mask yang sama).")}`, dev: "PC1", tab: "ip", check: (s) => pcIp(s, "PC1", "192.168.1.10") && pcIp(s, "PC2", "192.168.1.11") },
+          { text: `Buka <b>PC1</b> → Desktop → <b>Command Prompt</b>, ketik:${cmd("ping 192.168.1.11")}${why("ping mengirim paket ICMP. Bila muncul Reply from 192.168.1.11, kabel dan IP sudah benar.")}`, dev: "PC1", tab: "cmd", check: (s) => s.$.pinged("PC1", "192.168.1.11") },
         ],
       },
       {
@@ -502,12 +506,12 @@ print(luas_persegi(5))   # 25</pre>
         say: "Sekarang kita mengonfigurasi router lewat CLI. Ingat urutannya: enable, configure terminal, lalu konfigurasi, dan jangan lupa disimpan.",
         intro: "Hubungkan router R1 ke LAN, lalu konfigurasi dasar: nama, password, alamat IP interface, dan simpan konfigurasi.",
         steps: [
-          { text: "Pasang kabel <b>console</b> dari <b>PC1 RS232</b> ke <b>R1 Console</b> (cara admin mengakses router pertama kali)", check: (s) => linked(s, "PC1", "R1", "console") },
-          { text: "Sambungkan <b>R1 Gi0/0</b> ke <b>SW1</b> (router ke switch = <i>straight-through</i>)", check: (s) => linkedPort(s, "R1", "Gi0/0", "SW1") },
-          { text: "Di CLI R1: <code>hostname R1</code>, <code>enable secret …</code>, dan password <code>line console 0</code> + <code>login</code>", dev: "R1", check: (s) => { const d = s.devices.R1; return d.hostname === "R1" && !!d.enableSecret && !!d.consolePassword && d.consoleLogin; } },
-          { text: "Beri <b>Gi0/0</b> alamat <code>192.168.1.1 255.255.255.0</code> lalu <code>no shutdown</code>", dev: "R1", check: (s) => ifIp(s, "R1", "Gi0/0", "192.168.1.1", "255.255.255.0") && !s.devices.R1.ifaces["Gi0/0"].shutdown },
-          { text: "Isi <b>default gateway</b> PC1 dan PC2 = <code>192.168.1.1</code>, lalu dari PC1 <code>ping 192.168.1.1</code>", dev: "PC1", tab: "ip", check: (s) => s.devices.PC1.gw === "192.168.1.1" && s.devices.PC2.gw === "192.168.1.1" && s.$.pinged("PC1", "192.168.1.1") },
-          { text: "Simpan konfigurasi: <code>copy running-config startup-config</code>", dev: "R1", check: (s) => s.$.isSaved("R1") },
+          { text: `Pilih kabel <b>Console</b>, sambungkan <b>PC1 RS232</b> ke port <b>Console R1</b>.${why("Router baru belum punya IP, jadi admin mengaksesnya pertama kali lewat kabel console biru muda.")}`, check: (s) => linked(s, "PC1", "R1", "console") },
+          { text: `Pilih kabel <b>Straight-through</b>, sambungkan <b>R1 Gi0/0 → SW1 Fa0/24</b>.${why("Router dan switch berbeda jenis, jadi memakai straight-through.")}`, check: (s) => linkedPort(s, "R1", "Gi0/0", "SW1") },
+          { text: `Klik <b>R1</b> (tab CLI), lalu ketik baris per baris:${cmd("enable", "configure terminal", "hostname R1", "enable secret kelas123", "line console 0", "password cisco123", "login", "end")}${why("hostname memberi nama router; enable secret membuat password (terenkripsi) untuk masuk mode admin; password + login di line console 0 membuat akses lewat kabel console wajib memakai password. Password boleh diganti.")}`, dev: "R1", check: (s) => { const d = s.devices.R1; return d.hostname === "R1" && !!d.enableSecret && !!d.consolePassword && d.consoleLogin; } },
+          { text: `Masih di CLI R1, beri alamat pada port yang menuju SW1:${cmd("configure terminal", "interface g0/0", "ip address 192.168.1.1 255.255.255.0", "no shutdown", "end")}${why("Port router mati secara bawaan. no shutdown menyalakannya, dan 192.168.1.1 akan menjadi gateway bagi PC di LAN ini.")}`, dev: "R1", check: (s) => ifIp(s, "R1", "Gi0/0", "192.168.1.1", "255.255.255.0") && !s.devices.R1.ifaces["Gi0/0"].shutdown },
+          { text: `Di IP Configuration <b>PC1</b> dan <b>PC2</b>, isi Default Gateway <code>192.168.1.1</code>. Lalu dari Command Prompt PC1:${cmd("ping 192.168.1.1")}${why("Default gateway adalah pintu keluar PC menuju jaringan lain, yaitu alamat router.")}`, dev: "PC1", tab: "ip", check: (s) => s.devices.PC1.gw === "192.168.1.1" && s.devices.PC2.gw === "192.168.1.1" && s.$.pinged("PC1", "192.168.1.1") },
+          { text: `Simpan konfigurasi R1 (tekan Enter saat ditanya nama file):${cmd("copy running-config startup-config")}${why("running-config hanya ada di RAM dan hilang saat router mati. Perintah ini menyalinnya ke NVRAM.")}`, dev: "R1", check: (s) => s.$.isSaved("R1") },
         ],
       },
       {
@@ -516,11 +520,11 @@ print(luas_persegi(5))   # 25</pre>
         say: "Admin jaringan jarang datang ke ruang server. Mereka masuk ke router dari jauh lewat Telnet atau SSH. SSH lebih aman karena terenkripsi.",
         intro: "Siapkan akses jarak jauh ke R1. Mulai dengan Telnet, lalu ganti ke SSH yang terenkripsi.",
         steps: [
-          { text: "Di R1: <code>line vty 0 4</code>, beri <code>password</code> dan <code>login</code>", dev: "R1", check: (s) => !!s.devices.R1.vtyPassword || s.devices.R1.vtyLogin === "local" },
-          { text: "Dari PC2 jalankan <code>telnet 192.168.1.1</code> dan login sampai muncul prompt <code>R1&gt;</code>", dev: "PC2", tab: "cmd", check: (s) => s.$.did("telnet", "PC2", "192.168.1.1") },
-          { text: "Siapkan SSH: <code>ip domain-name lab.local</code>, <code>username admin secret …</code>, <code>crypto key generate rsa</code>, lalu di vty: <code>login local</code> dan <code>transport input ssh</code>", dev: "R1", check: (s) => { const d = s.devices.R1; return d.rsa && Object.keys(d.users).length > 0 && d.vtyLogin === "local" && d.vtyTransport === "ssh"; } },
-          { text: "Dari PC1: <code>ssh -l admin 192.168.1.1</code> dan login", dev: "PC1", tab: "cmd", check: (s) => s.$.did("ssh", "PC1", "192.168.1.1") },
-          { text: "Simpan konfigurasi R1", dev: "R1", check: (s) => s.$.isSaved("R1") },
+          { text: `Di CLI R1, siapkan akses jarak jauh:${cmd("configure terminal", "line vty 0 4", "password remote123", "login", "end")}${why("VTY adalah jalur login lewat jaringan (Telnet/SSH). 0 4 berarti 5 sesi sekaligus.")}`, dev: "R1", check: (s) => !!s.devices.R1.vtyPassword || s.devices.R1.vtyLogin === "local" },
+          { text: `Dari Command Prompt <b>PC2</b>:${cmd("telnet 192.168.1.1")}lalu masukkan password VTY sampai muncul prompt <code>R1&gt;</code>. Ketik <code>exit</code> untuk keluar.${why("Telnet mengirim semua data, termasuk password, tanpa enkripsi.")}`, dev: "PC2", tab: "cmd", check: (s) => s.$.did("telnet", "PC2", "192.168.1.1") },
+          { text: `Ganti Telnet dengan SSH yang terenkripsi. Di CLI R1:${cmd("configure terminal", "ip domain-name lab.local", "username admin secret rahasia123", "crypto key generate rsa", "1024", "line vty 0 4", "login local", "transport input ssh", "end")}${why("SSH butuh nama domain dan kunci RSA. login local memakai akun username; transport input ssh menolak Telnet.")}`, dev: "R1", check: (s) => { const d = s.devices.R1; return d.rsa && Object.keys(d.users).length > 0 && d.vtyLogin === "local" && d.vtyTransport === "ssh"; } },
+          { text: `Dari Command Prompt <b>PC1</b>:${cmd("ssh -l admin 192.168.1.1")}lalu masukkan password akun admin.${why("-l admin artinya login sebagai user admin.")}`, dev: "PC1", tab: "cmd", check: (s) => s.$.did("ssh", "PC1", "192.168.1.1") },
+          { text: `Simpan konfigurasi R1:${cmd("copy running-config startup-config")}`, dev: "R1", check: (s) => s.$.isSaved("R1") },
         ],
       },
       {
@@ -529,11 +533,11 @@ print(luas_persegi(5))   # 25</pre>
         say: "Router hanya tahu jaringan yang terhubung langsung. Untuk jaringan lain, kita harus memberi tahu jalannya. Itulah routing statis.",
         intro: "Tambahkan jaringan kedua (LAN2 = 192.168.2.0/24) di belakang R2, sambungkan R1–R2 lewat kabel serial, lalu buat rute statis di kedua router.",
         steps: [
-          { text: "Kabel <b>serial</b> R1 <code>Se0/0/0</code> ↔ R2 <code>Se0/0/0</code>; <b>R2 Gi0/0</b> ↔ <b>SW2</b>; <b>PC3</b> ↔ <b>SW2</b>", check: (s) => linkedPort(s, "R1", "Se0/0/0", "R2", "Se0/0/0") && linkedPort(s, "R2", "Gi0/0", "SW2") && linked(s, "PC3", "SW2") },
-          { text: "IP serial: R1 <code>10.0.0.1/30</code>, R2 <code>10.0.0.2/30</code> (<code>255.255.255.252</code>), keduanya <code>no shutdown</code>", dev: "R2", check: (s) => ifUp(s, "R1", "Se0/0/0", "10.0.0.1", "255.255.255.252") && ifUp(s, "R2", "Se0/0/0", "10.0.0.2", "255.255.255.252") },
-          { text: "R2 Gi0/0 = <code>192.168.2.1/24</code>; PC3 = <code>192.168.2.10</code>, gateway <code>192.168.2.1</code>", dev: "PC3", tab: "ip", check: (s) => ifUp(s, "R2", "Gi0/0", "192.168.2.1", "255.255.255.0") && pcIp(s, "PC3", "192.168.2.10") && s.devices.PC3.gw === "192.168.2.1" },
-          { text: "Rute statis: di R1 <code>ip route 192.168.2.0 255.255.255.0 10.0.0.2</code>, di R2 ke <code>192.168.1.0/24</code> lewat <code>10.0.0.1</code>", dev: "R1", check: (s) => hasRoute(s, "R1", "192.168.2.0", "S") && hasRoute(s, "R2", "192.168.1.0", "S") },
-          { text: "Dari PC1: <code>ping 192.168.2.10</code> berhasil (coba juga <code>tracert</code>)", dev: "PC1", tab: "cmd", check: (s) => s.$.pinged("PC1", "192.168.2.10") },
+          { text: `Pasang kabel: <b>Serial</b> R1 Se0/0/0 → R2 Se0/0/0; <b>Straight-through</b> R2 Gi0/0 → SW2 Fa0/24; <b>Straight-through</b> PC3 Fa0 → SW2 Fa0/1.${why("Kabel serial (Smart Serial – V.35) mensimulasikan link WAN antar kota.")}`, check: (s) => linkedPort(s, "R1", "Se0/0/0", "R2", "Se0/0/0") && linkedPort(s, "R2", "Gi0/0", "SW2") && linked(s, "PC3", "SW2") },
+          { text: `Beri IP link serial. Di R1:${cmd("configure terminal", "interface s0/0/0", "ip address 10.0.0.1 255.255.255.252", "no shutdown", "end")}Di R2 (masuk dulu dengan <code>enable</code>):${cmd("configure terminal", "interface s0/0/0", "ip address 10.0.0.2 255.255.255.252", "no shutdown", "end")}${why("Mask /30 (255.255.255.252) hanya punya 2 alamat host, pas untuk link antar dua router.")}`, dev: "R2", check: (s) => ifUp(s, "R1", "Se0/0/0", "10.0.0.1", "255.255.255.252") && ifUp(s, "R2", "Se0/0/0", "10.0.0.2", "255.255.255.252") },
+          { text: `Di R2:${cmd("configure terminal", "interface g0/0", "ip address 192.168.2.1 255.255.255.0", "no shutdown", "end")}Lalu PC3: IP <code>192.168.2.10</code>, mask <code>255.255.255.0</code>, gateway <code>192.168.2.1</code>.`, dev: "PC3", tab: "ip", check: (s) => ifUp(s, "R2", "Gi0/0", "192.168.2.1", "255.255.255.0") && pcIp(s, "PC3", "192.168.2.10") && s.devices.PC3.gw === "192.168.2.1" },
+          { text: `Ajari kedua router jalan ke LAN seberang. Di R1:${cmd("configure terminal", "ip route 192.168.2.0 255.255.255.0 10.0.0.2", "end")}Di R2:${cmd("configure terminal", "ip route 192.168.1.0 255.255.255.0 10.0.0.1", "end")}${why("Format: ip route [jaringan tujuan] [mask] [next hop]. Cek hasilnya dengan show ip route (rute bertanda S).")}`, dev: "R1", check: (s) => hasRoute(s, "R1", "192.168.2.0", "S") && hasRoute(s, "R2", "192.168.1.0", "S") },
+          { text: `Dari Command Prompt PC1:${cmd("ping 192.168.2.10", "tracert 192.168.2.10")}${why("tracert memperlihatkan router yang dilewati paket: 192.168.1.1 lalu 10.0.0.2.")}`, dev: "PC1", tab: "cmd", check: (s) => s.$.pinged("PC1", "192.168.2.10") },
         ],
       },
       {
@@ -542,11 +546,11 @@ print(luas_persegi(5))   # 25</pre>
         say: "Bayangkan ratusan router. Menulis rute statis satu per satu tidak mungkin. Dengan OSPF, router saling berkenalan dan bertukar informasi rute secara otomatis.",
         intro: "Tambahkan R3 dengan LAN3 (192.168.3.0/24, PC4 langsung ke router). Ganti rute statis dengan OSPF area 0 di ketiga router.",
         steps: [
-          { text: "Kabel serial R2 <code>Se0/0/1</code> ↔ R3 <code>Se0/0/0</code>; PC4 langsung ke <b>R3 Gi0/0</b> (PC ke router = <i>crossover</i>)", check: (s) => linkedPort(s, "R2", "Se0/0/1", "R3", "Se0/0/0") && linkedPort(s, "R3", "Gi0/0", "PC4") },
-          { text: "IP: R2 Se0/0/1 <code>10.0.0.5/30</code>, R3 Se0/0/0 <code>10.0.0.6/30</code>, R3 Gi0/0 <code>192.168.3.1/24</code>, PC4 <code>192.168.3.10</code> gw <code>192.168.3.1</code>", dev: "R3", check: (s) => ifUp(s, "R2", "Se0/0/1", "10.0.0.5", "255.255.255.252") && ifUp(s, "R3", "Se0/0/0", "10.0.0.6", "255.255.255.252") && ifUp(s, "R3", "Gi0/0", "192.168.3.1", "255.255.255.0") && pcIp(s, "PC4", "192.168.3.10") && s.devices.PC4.gw === "192.168.3.1" },
-          { text: "Hapus rute statis di R1 dan R2 (<code>no ip route …</code>)", dev: "R1", check: (s) => !s.devices.R1.routes.length && !s.devices.R2.routes.length },
-          { text: "Aktifkan <code>router ospf 1</code> di R1, R2, R3 dan iklankan semua jaringannya ke <code>area 0</code> (cek: <code>show ip ospf neighbor</code>)", dev: "R2", check: (s) => s.$.neighbors("R2", "ospf").length >= 2 && hasRoute(s, "R1", "192.168.3.0", "O") && hasRoute(s, "R3", "192.168.1.0", "O") },
-          { text: "Dari PC1: <code>ping 192.168.3.10</code> berhasil", dev: "PC1", tab: "cmd", check: (s) => s.$.pinged("PC1", "192.168.3.10") },
+          { text: `Pasang <b>Serial</b> R2 Se0/0/1 → R3 Se0/0/0, dan <b>Crossover</b> PC4 Fa0 → R3 Gi0/0.${why("PC langsung ke router memakai crossover karena keduanya sama-sama perangkat ujung (bukan switch).")}`, check: (s) => linkedPort(s, "R2", "Se0/0/1", "R3", "Se0/0/0") && linkedPort(s, "R3", "Gi0/0", "PC4") },
+          { text: `Di R2:${cmd("configure terminal", "interface s0/0/1", "ip address 10.0.0.5 255.255.255.252", "no shutdown", "end")}Di R3:${cmd("enable", "configure terminal", "interface s0/0/0", "ip address 10.0.0.6 255.255.255.252", "no shutdown", "interface g0/0", "ip address 192.168.3.1 255.255.255.0", "no shutdown", "end")}PC4: IP <code>192.168.3.10</code>, mask <code>255.255.255.0</code>, gateway <code>192.168.3.1</code>.`, dev: "R3", check: (s) => ifUp(s, "R2", "Se0/0/1", "10.0.0.5", "255.255.255.252") && ifUp(s, "R3", "Se0/0/0", "10.0.0.6", "255.255.255.252") && ifUp(s, "R3", "Gi0/0", "192.168.3.1", "255.255.255.0") && pcIp(s, "PC4", "192.168.3.10") && s.devices.PC4.gw === "192.168.3.1" },
+          { text: `Hapus rute statis agar routing diambil alih OSPF. Di R1:${cmd("configure terminal", "no ip route 192.168.2.0 255.255.255.0 10.0.0.2", "end")}Di R2:${cmd("configure terminal", "no ip route 192.168.1.0 255.255.255.0 10.0.0.1", "end")}${why("Awalan no membatalkan perintah konfigurasi.")}`, dev: "R1", check: (s) => !s.devices.R1.routes.length && !s.devices.R2.routes.length },
+          { text: `Aktifkan OSPF. Di R1:${cmd("configure terminal", "router ospf 1", "network 192.168.1.0 0.0.0.255 area 0", "network 10.0.0.0 0.0.0.3 area 0", "end")}Di R2:${cmd("configure terminal", "router ospf 1", "network 192.168.2.0 0.0.0.255 area 0", "network 10.0.0.0 0.0.0.3 area 0", "network 10.0.0.4 0.0.0.3 area 0", "end")}Di R3:${cmd("configure terminal", "router ospf 1", "network 192.168.3.0 0.0.0.255 area 0", "network 10.0.0.4 0.0.0.3 area 0", "end")}Cek di R2: <code>show ip ospf neighbor</code>.${why("network [alamat] [wildcard] area 0 mengiklankan jaringan itu ke tetangga OSPF. Wildcard adalah kebalikan mask: 0.0.0.255 untuk /24, 0.0.0.3 untuk /30.")}`, dev: "R2", check: (s) => s.$.neighbors("R2", "ospf").length >= 2 && hasRoute(s, "R1", "192.168.3.0", "O") && hasRoute(s, "R3", "192.168.1.0", "O") },
+          { text: `Dari Command Prompt PC1:${cmd("ping 192.168.3.10")}${why("Rute ke 192.168.3.0 dipelajari otomatis lewat OSPF (tanda O di show ip route).")}`, dev: "PC1", tab: "cmd", check: (s) => s.$.pinged("PC1", "192.168.3.10") },
         ],
       },
       {
@@ -555,12 +559,12 @@ print(luas_persegi(5))   # 25</pre>
         say: "Satu switch bisa dibagi menjadi beberapa jaringan terpisah dengan VLAN. Hari ini kita memisahkan jaringan staf dan tamu.",
         intro: "Buat VLAN 10 (STAFF, 192.168.10.0/24) dan VLAN 20 (TAMU, 192.168.20.0/24) di SW1 dan SW2, lalu hubungkan kedua switch dengan trunk. PC4 dipindah dari R3 ke SW2.",
         steps: [
-          { text: "Buat <code>vlan 10</code> (name STAFF) dan <code>vlan 20</code> (name TAMU) di <b>SW1</b> dan <b>SW2</b>", dev: "SW1", check: (s) => ["SW1", "SW2"].every((sw) => s.devices[sw].vlans[10] && s.devices[sw].vlans[20]) },
-          { text: "Pindahkan PC4 ke <b>SW2</b>. Hubungkan PC1, PC2 ke SW1 dan PC3, PC4 ke SW2", check: (s) => linked(s, "PC1", "SW1") && linked(s, "PC2", "SW1") && linked(s, "PC3", "SW2") && linked(s, "PC4", "SW2") },
-          { text: "Port akses: PC1 & PC3 di <b>VLAN 10</b>, PC2 & PC4 di <b>VLAN 20</b> (<code>switchport mode access</code>, <code>switchport access vlan …</code>)", dev: "SW1", check: (s) => pcVlan(s, "PC1") === 10 && pcVlan(s, "PC3") === 10 && pcVlan(s, "PC2") === 20 && pcVlan(s, "PC4") === 20 },
-          { text: "Sambungkan SW1 <code>Gi0/1</code> ↔ SW2 <code>Gi0/1</code> (switch ke switch = <i>crossover</i>) dan jadikan <code>switchport mode trunk</code> di kedua sisi", dev: "SW2", check: (s) => linkedPort(s, "SW1", "Gi0/1", "SW2", "Gi0/1") && s.devices.SW1.ifaces["Gi0/1"].mode === "trunk" && s.devices.SW2.ifaces["Gi0/1"].mode === "trunk" },
-          { text: "IP baru: PC1 <code>192.168.10.11</code>, PC3 <code>192.168.10.13</code>, PC2 <code>192.168.20.12</code>, PC4 <code>192.168.20.14</code> (mask /24)", dev: "PC1", tab: "ip", check: (s) => pcIp(s, "PC1", "192.168.10.11") && pcIp(s, "PC3", "192.168.10.13") && pcIp(s, "PC2", "192.168.20.12") && pcIp(s, "PC4", "192.168.20.14") },
-          { text: "Uji: PC1 <code>ping 192.168.10.13</code> berhasil, sedangkan PC1 <code>ping 192.168.20.12</code> gagal karena beda VLAN", dev: "PC1", tab: "cmd", check: (s) => s.$.pinged("PC1", "192.168.10.13") && s.pings.some((p) => p.from === "PC1" && p.to === "192.168.20.12" && !p.ok) },
+          { text: `Di CLI <b>SW1</b>, lalu ulangi di <b>SW2</b>:${cmd("enable", "configure terminal", "vlan 10", "name STAFF", "vlan 20", "name TAMU", "end")}${why("VLAN memecah satu switch fisik menjadi beberapa jaringan terpisah.")}`, dev: "SW1", check: (s) => ["SW1", "SW2"].every((sw) => s.devices[sw].vlans[10] && s.devices[sw].vlans[20]) },
+          { text: `Dengan ✂️ Cabut lepaskan kabel PC4 dari R3, lalu pasang <b>Straight-through</b> PC4 Fa0 → SW2 Fa0/2. Pastikan PC1 (Fa0/1), PC2 (Fa0/2) di SW1 dan PC3 (Fa0/1) di SW2.`, check: (s) => linked(s, "PC1", "SW1") && linked(s, "PC2", "SW1") && linked(s, "PC3", "SW2") && linked(s, "PC4", "SW2") },
+          { text: `Masukkan port ke VLAN. Di SW1 dan juga di SW2 (port Fa0/1 = PC1/PC3, Fa0/2 = PC2/PC4):${cmd("configure terminal", "interface f0/1", "switchport mode access", "switchport access vlan 10", "interface f0/2", "switchport mode access", "switchport access vlan 20", "end")}${why("Port akses hanya membawa satu VLAN, cocok untuk port yang ke PC. Cek dengan show vlan brief.")}`, dev: "SW1", check: (s) => pcVlan(s, "PC1") === 10 && pcVlan(s, "PC3") === 10 && pcVlan(s, "PC2") === 20 && pcVlan(s, "PC4") === 20 },
+          { text: `Pasang <b>Crossover</b> SW1 Gi0/1 → SW2 Gi0/1, lalu di SW1 dan SW2:${cmd("configure terminal", "interface g0/1", "switchport mode trunk", "end")}${why("Trunk membawa banyak VLAN dalam satu kabel dengan memberi tag 802.1Q pada setiap frame.")}`, dev: "SW2", check: (s) => linkedPort(s, "SW1", "Gi0/1", "SW2", "Gi0/1") && s.devices.SW1.ifaces["Gi0/1"].mode === "trunk" && s.devices.SW2.ifaces["Gi0/1"].mode === "trunk" },
+          { text: `Ubah IP di IP Configuration (mask <code>255.255.255.0</code>): PC1 <code>192.168.10.11</code>, PC3 <code>192.168.10.13</code>, PC2 <code>192.168.20.12</code>, PC4 <code>192.168.20.14</code>.${why("Setiap VLAN biasanya memakai subnet IP sendiri.")}`, dev: "PC1", tab: "ip", check: (s) => pcIp(s, "PC1", "192.168.10.11") && pcIp(s, "PC3", "192.168.10.13") && pcIp(s, "PC2", "192.168.20.12") && pcIp(s, "PC4", "192.168.20.14") },
+          { text: `Dari Command Prompt PC1:${cmd("ping 192.168.10.13", "ping 192.168.20.12")}Yang pertama berhasil (sama-sama VLAN 10, lewat trunk), yang kedua gagal karena beda VLAN.`, dev: "PC1", tab: "cmd", check: (s) => s.$.pinged("PC1", "192.168.10.13") && s.pings.some((p) => p.from === "PC1" && p.to === "192.168.20.12" && !p.ok) },
         ],
       },
       {
@@ -569,11 +573,11 @@ print(luas_persegi(5))   # 25</pre>
         say: "VLAN memisahkan jaringan, tetapi kadang staf dan tamu tetap perlu berkomunikasi. Router menjembatani antar-VLAN lewat satu kabel trunk, disebut router-on-a-stick.",
         intro: "Gunakan R1 sebagai router antar-VLAN. Satu kabel trunk dari SW1 ke R1 Gi0/0 membawa VLAN 10 dan 20, dan setiap VLAN punya subinterface sendiri.",
         steps: [
-          { text: "Pastikan <b>R1 Gi0/0</b> tersambung ke SW1 dan port SW1 itu dijadikan <code>switchport mode trunk</code>", dev: "SW1", check: (s) => { const p = s.$.peerOf("R1", "Gi0/0"); return !!p && p.dev === "SW1" && s.$.portState("R1", "Gi0/0") !== "bad" && s.devices.SW1.ifaces[p.port]?.mode === "trunk"; } },
-          { text: "Di R1: <code>interface g0/0</code> → <code>no shutdown</code>; <code>interface g0/0.10</code> → <code>encapsulation dot1Q 10</code>, <code>ip address 192.168.10.1 255.255.255.0</code>", dev: "R1", check: (s) => !s.devices.R1.ifaces["Gi0/0"].shutdown && sub(s, "Gi0/0.10", 10, "192.168.10.1") },
-          { text: "Subinterface <code>g0/0.20</code>: <code>encapsulation dot1Q 20</code>, <code>ip address 192.168.20.1 255.255.255.0</code>", dev: "R1", check: (s) => sub(s, "Gi0/0.20", 20, "192.168.20.1") },
-          { text: "Gateway PC: PC1 & PC3 = <code>192.168.10.1</code>, PC2 & PC4 = <code>192.168.20.1</code>", dev: "PC2", tab: "ip", check: (s) => s.devices.PC1.gw === "192.168.10.1" && s.devices.PC3.gw === "192.168.10.1" && s.devices.PC2.gw === "192.168.20.1" && s.devices.PC4.gw === "192.168.20.1" },
-          { text: "Uji: PC1 <code>ping 192.168.20.14</code> (PC4, beda VLAN) sekarang berhasil", dev: "PC1", tab: "cmd", check: (s) => s.$.pinged("PC1", "192.168.20.14") },
+          { text: `<b>R1 Gi0/0</b> sudah tersambung ke <b>SW1 Fa0/24</b> sejak praktikum 2. Jadikan port itu trunk di SW1:${cmd("configure terminal", "interface f0/24", "switchport mode trunk", "end")}${why("Router perlu menerima frame dari kedua VLAN lewat satu kabel.")}`, dev: "SW1", check: (s) => { const p = s.$.peerOf("R1", "Gi0/0"); return !!p && p.dev === "SW1" && s.$.portState("R1", "Gi0/0") !== "bad" && s.devices.SW1.ifaces[p.port]?.mode === "trunk"; } },
+          { text: `Di R1 buat subinterface untuk VLAN 10:${cmd("configure terminal", "no router ospf 1", "interface g0/0", "no ip address", "no shutdown", "interface g0/0.10", "encapsulation dot1Q 10", "ip address 192.168.10.1 255.255.255.0", "end")}${why("Satu port fisik dibagi menjadi subinterface virtual; encapsulation dot1Q 10 berarti subinterface ini melayani frame bertag VLAN 10.")}`, dev: "R1", check: (s) => !s.devices.R1.ifaces["Gi0/0"].shutdown && sub(s, "Gi0/0.10", 10, "192.168.10.1") },
+          { text: `Lanjutkan untuk VLAN 20:${cmd("configure terminal", "interface g0/0.20", "encapsulation dot1Q 20", "ip address 192.168.20.1 255.255.255.0", "end")}`, dev: "R1", check: (s) => sub(s, "Gi0/0.20", 20, "192.168.20.1") },
+          { text: `Isi Default Gateway: PC1 dan PC3 = <code>192.168.10.1</code>, PC2 dan PC4 = <code>192.168.20.1</code>.${why("Gateway tiap VLAN adalah subinterface router di VLAN itu.")}`, dev: "PC2", tab: "ip", check: (s) => s.devices.PC1.gw === "192.168.10.1" && s.devices.PC3.gw === "192.168.10.1" && s.devices.PC2.gw === "192.168.20.1" && s.devices.PC4.gw === "192.168.20.1" },
+          { text: `Dari Command Prompt PC1:${cmd("ping 192.168.20.14")}${why("Sekarang berhasil karena router meneruskan paket antar-VLAN (inter-VLAN routing).")}`, dev: "PC1", tab: "cmd", check: (s) => s.$.pinged("PC1", "192.168.20.14") },
         ],
       },
       {
@@ -582,11 +586,24 @@ print(luas_persegi(5))   # 25</pre>
         say: "Praktikum terakhir. Router bisa membagikan alamat IP otomatis dengan DHCP dan menyaring lalu lintas dengan ACL.",
         intro: "Jadikan R1 server DHCP untuk VLAN 10, lalu buat ACL standar agar jaringan TAMU (VLAN 20) tidak bisa mengakses jaringan STAFF (VLAN 10).",
         steps: [
-          { text: "Di R1: <code>ip dhcp excluded-address 192.168.10.1 192.168.10.10</code>, lalu <code>ip dhcp pool STAFF</code> dengan <code>network 192.168.10.0 255.255.255.0</code> dan <code>default-router 192.168.10.1</code>", dev: "R1", check: (s) => Object.values(s.devices.R1.dhcpPools).some((p) => p.net === "192.168.10.0" && p.mask === "255.255.255.0" && p.gw === "192.168.10.1") && s.devices.R1.dhcpExcluded.length > 0 },
-          { text: "Ubah <b>PC3</b> ke <b>DHCP</b> (IP Configuration) sampai mendapat alamat 192.168.10.x", dev: "PC3", tab: "ip", check: (s) => { const d = s.devices.PC3; return d.dhcp && /^192\.168\.10\.\d+$/.test(d.ip) && Object.values(s.leases).some((l) => Object.values(l).includes("PC3")); } },
-          { text: "ACL standar di R1: <code>access-list 10 deny 192.168.20.0 0.0.0.255</code>, <code>access-list 10 permit any</code>, pasang di <code>g0/0.10</code> dengan <code>ip access-group 10 out</code>", dev: "R1", check: (s) => { const r = s.devices.R1.acls["10"]; const i = s.devices.R1.ifaces["Gi0/0.10"]; return !!r && r.some((x) => x.action === "deny" && x.src === "192.168.20.0") && r.some((x) => x.action === "permit" && x.src === "any") && i?.aclOut === "10"; } },
-          { text: "Uji: PC2 (TAMU) <code>ping 192.168.10.11</code> harus <b>gagal</b>", dev: "PC2", tab: "cmd", check: (s) => s.pings.some((p) => p.from === "PC2" && p.to === "192.168.10.11" && !p.ok) && !s.$.ping("PC2", "192.168.10.11").ok && !!s.devices.R1.acls["10"] },
-          { text: "Uji: PC3 (DHCP) <code>ping 192.168.10.11</code> tetap <b>berhasil</b>", dev: "PC3", tab: "cmd", check: (s) => s.$.pinged("PC3", "192.168.10.11") },
+          { text: `Jadikan R1 server DHCP untuk VLAN 10:${cmd("configure terminal", "ip dhcp excluded-address 192.168.10.1 192.168.10.10", "ip dhcp pool STAFF", "network 192.168.10.0 255.255.255.0", "default-router 192.168.10.1", "end")}${why("excluded-address mencadangkan alamat .1 sampai .10 agar tidak dibagikan; pool berisi rentang alamat dan gateway untuk klien.")}`, dev: "R1", check: (s) => Object.values(s.devices.R1.dhcpPools).some((p) => p.net === "192.168.10.0" && p.mask === "255.255.255.0" && p.gw === "192.168.10.1") && s.devices.R1.dhcpExcluded.length > 0 },
+          { text: `Buka <b>PC3</b> → Desktop → IP Configuration → pilih <b>DHCP</b>. PC3 akan mendapat alamat 192.168.10.x secara otomatis.${why("Proses DHCP: Discover, Offer, Request, Acknowledge (DORA).")}`, dev: "PC3", tab: "ip", check: (s) => { const d = s.devices.PC3; return d.dhcp && /^192\.168\.10\.\d+$/.test(d.ip) && Object.values(s.leases).some((l) => Object.values(l).includes("PC3")); } },
+          { text: `Blokir jaringan TAMU masuk ke STAFF. Di R1:${cmd("configure terminal", "access-list 10 deny 192.168.20.0 0.0.0.255", "access-list 10 permit any", "interface g0/0.10", "ip access-group 10 out", "end")}${why("ACL dibaca dari atas; di akhir ada deny any tersembunyi, jadi permit any wajib. out berarti diperiksa saat paket keluar ke VLAN 10.")}`, dev: "R1", check: (s) => { const r = s.devices.R1.acls["10"]; const i = s.devices.R1.ifaces["Gi0/0.10"]; return !!r && r.some((x) => x.action === "deny" && x.src === "192.168.20.0") && r.some((x) => x.action === "permit" && x.src === "any") && i?.aclOut === "10"; } },
+          { text: `Dari Command Prompt PC2 (VLAN TAMU):${cmd("ping 192.168.10.11")}Hasilnya harus <b>gagal</b> karena diblokir ACL.`, dev: "PC2", tab: "cmd", check: (s) => s.pings.some((p) => p.from === "PC2" && p.to === "192.168.10.11" && !p.ok) && !s.$.ping("PC2", "192.168.10.11").ok && !!s.devices.R1.acls["10"] },
+          { text: `Dari Command Prompt PC3:${cmd("ping 192.168.10.11")}Hasilnya tetap <b>berhasil</b> karena PC3 berada di VLAN STAFF yang sama.`, dev: "PC3", tab: "cmd", check: (s) => s.$.pinged("PC3", "192.168.10.11") },
+        ],
+      },
+      {
+        title: "Jaringan WiFi dengan Access Point",
+        after: 9,
+        say: "Praktikum terakhir: pasang access point TP-Link di VLAN STAFF, amankan dengan WPA2, lalu sambungkan laptop lewat WiFi.",
+        intro: "Access point TP-Link EAP225 dipasang ke switch dengan kabel LAN. Laptop ThinkPad tersambung tanpa kabel lalu mendapat IP dari DHCP router.",
+        steps: [
+          { text: `Pasang <b>Straight-through</b> AP1 ETH/PoE (Gi0) → <b>SW1 Fa0/3</b>, lalu masukkan port itu ke VLAN 10 di SW1:${cmd("configure terminal", "interface f0/3", "switchport mode access", "switchport access vlan 10", "end")}${why("AP adalah perangkat ujung seperti PC, jadi kabelnya straight-through. Di dunia nyata AP mendapat listrik dari switch PoE lewat kabel yang sama.")}`, dev: "SW1", check: (s) => { const p = s.$.peerOf("AP1", "Gi0"); const i = p && p.dev === "SW1" && s.devices.SW1.ifaces[p.port]; return !!i && s.$.portState("AP1", "Gi0") === "up" && i.mode !== "trunk" && i.vlan === 10; } },
+          { text: `Klik <b>AP1</b> → tab <b>Config</b>. Isi SSID <code>LAB-JK</code>, Authentication <b>WPA2-PSK</b>, PSK Pass Phrase minimal 8 karakter (mis. <code>jaringan2026</code>), tekan Enter.${why("SSID adalah nama jaringan yang terlihat di laptop. WPA2-PSK mengenkripsi lalu lintas WiFi dengan password bersama.")}`, dev: "AP1", check: (s) => s.devices.AP1.ssid === "LAB-JK" && s.devices.AP1.security === "wpa2" && s.devices.AP1.pass.length >= 8 },
+          { text: `Klik <b>LAPTOP1</b> → Desktop → <b>PC Wireless</b>. Pilih <code>LAB-JK</code>, isi password, lalu <b>Connect</b>.`, dev: "LAPTOP1", tab: "wifi", check: (s) => s.$.assocOf("LAPTOP1") === "AP1" },
+          { text: `Di LAPTOP1 → Desktop → IP Configuration pilih <b>DHCP</b> sampai mendapat alamat <code>192.168.10.x</code>.${why("Permintaan DHCP laptop lewat AP, switch, trunk, lalu sampai ke pool STAFF di R1.")}`, dev: "LAPTOP1", tab: "ip", check: (s) => { const d = s.devices.LAPTOP1; return d.dhcp && /^192\.168\.10\.\d+$/.test(d.ip); } },
+          { text: `Dari Command Prompt LAPTOP1:${cmd("ping 192.168.10.11")}Laptop WiFi dan PC1 berkabel kini satu jaringan.`, dev: "LAPTOP1", tab: "cmd", check: (s) => s.$.pinged("LAPTOP1", "192.168.10.11") },
         ],
       },
     ],
@@ -617,6 +634,7 @@ print(luas_persegi(5))   # 25</pre>
             <li><b>Serial</b>: menghubungkan dua router lewat link WAN.</li>
             <li><b>Fiber optik</b>: jarak jauh dan kecepatan tinggi, kebal gangguan listrik.</li>
           </ul>
+          <p>Perangkat di lab ini mengikuti yang dijual di pasaran: router <b>Cisco 1941</b> dengan modul serial <b>HWIC-2T</b>, switch <b>Cisco Catalyst 2960-24TT-L</b>, PC <b>Dell OptiPlex 7010</b>, access point <b>TP-Link EAP225</b>, kabel <b>Belden Cat6</b>, kabel console <b>Cisco CAB-CONSOLE-RJ45</b>, dan kabel serial <b>Cisco Smart Serial – V.35</b>. Lihat bentuknya di tombol 🔧 Fisik dan 📦 Katalog pada Simulator Jaringan.</p>
           <p>Banyak perangkat modern punya <b>Auto-MDIX</b> sehingga tidak terlalu peduli jenis kabel. Namun di lab ini kita berlatih memilih kabel yang benar.</p>`,
         quiz: { q: "Kabel yang tepat untuk menghubungkan switch ke switch adalah…", options: ["Straight-through", "Crossover", "Console", "Serial"], answer: 1 },
       },
@@ -729,6 +747,20 @@ interface g0/0.10
  ip access-group 10 out</pre>
           <p>Di akhir setiap ACL ada <b>deny any</b> implisit, jadi jangan lupa aturan <code>permit</code>.</p>`,
         quiz: { q: "Mengapa ACL di atas memerlukan baris 'access-list 10 permit any'?", options: ["Agar DHCP aktif", "Karena di akhir ACL ada deny any implisit", "Agar VLAN terbentuk", "Untuk menyimpan konfigurasi"], answer: 1 },
+      },
+      {
+        title: "Jaringan Nirkabel (WiFi)",
+        say: "Materi terakhir: jaringan tanpa kabel. Kita kenali standar WiFi, access point, dan cara mengamankannya.",
+        body: `
+          <p><b>WLAN</b> (WiFi) memakai gelombang radio sesuai standar <b>IEEE 802.11</b>: 802.11n (WiFi 4), 802.11ac (WiFi 5), dan 802.11ax (WiFi 6).</p>
+          <ul>
+            <li><b>Pita frekuensi</b>: 2,4 GHz (jangkauan jauh, lebih padat; kanal yang tidak saling tumpang tindih adalah 1, 6, 11) dan 5 GHz (lebih cepat, jangkauan lebih pendek).</li>
+            <li><b>Access point (AP)</b> menjembatani klien nirkabel ke jaringan kabel. Contoh di pasaran: <b>TP-Link Omada EAP225</b>, Ubiquiti UniFi, Cisco Aironet/Catalyst. AP biasanya mendapat daya lewat kabel LAN (<b>PoE</b>).</li>
+            <li><b>Wireless router</b> rumahan menggabungkan router, switch, AP, dan DHCP dalam satu perangkat; di kantor fungsi itu dipisah.</li>
+            <li><b>SSID</b> adalah nama jaringan WiFi. Keamanan: <b>WPA2-PSK</b> (password bersama, minimal 8 karakter) atau <b>WPA3</b>; untuk kantor dipakai WPA2/WPA3-Enterprise dengan akun per pengguna.</li>
+          </ul>
+          <p>AP tidak membagikan IP. Klien WiFi tetap meminta IP ke server <b>DHCP</b> di jaringannya, misalnya router.</p>`,
+        quiz: { q: "Di pita 2,4 GHz, kanal mana saja yang tidak saling tumpang tindih?", options: ["1, 2, 3", "1, 6, 11", "36, 40, 44", "Semua kanal sama saja"], answer: 1 },
       },
     ],
   },

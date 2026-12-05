@@ -1,7 +1,7 @@
 // CLI ala Cisco IOS (subset untuk belajar) dan Command Prompt PC untuk simulator jaringan.
 // Mendukung singkatan perintah (conf t, int g0/0, sh ip int br, no shut), mode
 // user/privileged/config/interface/router/vlan/dhcp/line, dan "?" untuk bantuan.
-import { ip2n, n2ip, maskBits, sameNet, longName, portKind, classfulNet, INVENTORY } from "./netsim.js";
+import { ip2n, n2ip, maskBits, sameNet, longName, portKind, classfulNet, INVENTORY, nicOf } from "./netsim.js";
 
 const PROMPTS = { user: ">", priv: "#", config: "(config)#", if: "(config-if)#", range: "(config-if-range)#", subif: "(config-subif)#", router: "(config-router)#", vlan: "(config-vlan)#", dhcp: "(dhcp-config)#", line: "(config-line)#" };
 const INVALID = "% Invalid input detected at '^' marker.";
@@ -902,7 +902,7 @@ export function createPcShell(net, pcId) {
           return ["", `   IP Address......................: ${r.ip}`, `   Subnet Mask.....................: ${r.mask}`, `   Default Gateway.................: ${r.gw || "0.0.0.0"}`];
         }
         const d = P();
-        return ["", "FastEthernet0 Connection:(default port)", "", `   IP Address......................: ${d.ip || "0.0.0.0"}`, `   Subnet Mask.....................: ${d.mask || "0.0.0.0"}`, `   Default Gateway.................: ${d.gw || "0.0.0.0"}`, `   DHCP............................: ${d.dhcp ? "Enabled" : "Disabled"}`];
+        return ["", `${nicOf(pcId) === "Wlan0" ? "Wireless0" : "FastEthernet0"} Connection:(default port)`, "", `   IP Address......................: ${d.ip || "0.0.0.0"}`, `   Subnet Mask.....................: ${d.mask || "0.0.0.0"}`, `   Default Gateway.................: ${d.gw || "0.0.0.0"}`, `   DHCP............................: ${d.dhcp ? "Enabled" : "Disabled"}`];
       }
       if (c === "ping") {
         const ip = t[t.length - 1];
