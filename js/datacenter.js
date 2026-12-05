@@ -642,22 +642,81 @@ export function createDataCenter(container, { onRackClick, onLaptopClick, onExit
     hot.rotation.x = -Math.PI / 2;
     hot.position.set(s * 3.92, 0.004, -4 + hotRowLen / 2 - 0.36);
     scene.add(hot);
-    const sign = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.5, 0.3),
-      new THREE.MeshBasicMaterial({
-        map: canvasTexture(640, 128, (ctx, w, h) => {
-          ctx.fillStyle = "#c2410c";
-          ctx.fillRect(0, 0, w, h);
-          ctx.fillStyle = "#fff";
-          ctx.textAlign = "center";
-          ctx.font = "bold 48px system-ui, sans-serif";
-          ctx.fillText("🔥 LORONG PANAS", w / 2, 82);
-        }),
-      })
-    );
-    sign.position.set(s * (HALF - 0.01), 3.0, -2.2);
-    sign.rotation.y = (-s * Math.PI) / 2;
-    scene.add(sign);
+  }
+
+  // ---------- Lorong panas tertutup (hot aisle containment) ----------
+  // Lorong di belakang rak ditutup atap dan pintu geser bening, sehingga udara
+  // panas tidak bercampur dengan udara dingin. Udara panas naik lewat cerobong
+  // (chimney) ke saluran balik di plafon, lalu dialirkan ke ruang pendingin.
+  const HA_X0 = ROW_X + RACK_D / 2, HA_X1 = HALF;
+  const HA_Z0 = -4 - RACK_W / 2 - 0.03, HA_Z1 = -4 + 5 * (RACK_W + 0.02) + RACK_W / 2 + 0.03;
+  const HA_W = HA_X1 - HA_X0, HA_L = HA_Z1 - HA_Z0, ROOF_Y = RACK_H + 0.06;
+  const CHIMNEY_Z = [HA_Z0 + HA_L * 0.25, HA_Z0 + HA_L * 0.75];
+  const DUCT_X = HA_X0 + HA_W / 2, DUCT_Y0 = 3.75, DUCT_Y1 = 4.38, DUCT_W = 0.9;
+  const panelMat = new THREE.MeshStandardMaterial({ color: 0xffa060, transparent: true, opacity: 0.3, roughness: 0.15, metalness: 0.1, side: THREE.DoubleSide, depthWrite: false });
+  const ductMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.42, roughness: 0.3, metalness: 0.5, side: THREE.DoubleSide, depthWrite: false });
+  const frameMat2 = mat(0x334155, { metalness: 0.6, roughness: 0.4 });
+  const edgeMat = new THREE.LineBasicMaterial({ color: 0x64748b });
+  const doorSign = canvasTexture(512, 128, (ctx, w, h) => {
+    ctx.fillStyle = "#c2410c";
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "#fff";
+    ctx.textAlign = "center";
+    ctx.font = "bold 44px system-ui, sans-serif";
+    ctx.fillText("🔥 LORONG PANAS", w / 2, 60);
+    ctx.font = "26px system-ui, sans-serif";
+    ctx.fillText("HOT AISLE · pintu selalu ditutup", w / 2, 104);
+  });
+  function boxWithEdges(w, h, d, material, x, y, z) {
+    const geo = new THREE.BoxGeometry(w, h, d);
+    const m = new THREE.Mesh(geo, material);
+    m.position.set(x, y, z);
+    m.renderOrder = 2;
+    const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), edgeMat);
+    e.position.copy(m.position);
+    scene.add(m, e);
+    return m;
+  }
+  for (const s of [-1, 1]) {
+    const cx = s * (HA_X0 + HA_W / 2), zc = (HA_Z0 + HA_Z1) / 2;
+    // Atap bening di atas lorong panas
+    const roof = new THREE.Mesh(new THREE.PlaneGeometry(HA_W, HA_L), panelMat);
+    roof.rotation.x = -Math.PI / 2;
+    roof.position.set(cx, ROOF_Y, zc);
+    roof.renderOrder = 2;
+    scene.add(roof);
+    for (const z of [HA_Z0, HA_Z1]) {
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(HA_W, 0.06, 0.06), frameMat2);
+      beam.position.set(cx, ROOF_Y, z);
+      scene.add(beam);
+    }
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, HA_L), frameMat2);
+    rail.position.set(s * (HA_X0 + 0.03), ROOF_Y, zc);
+    scene.add(rail);
+    // Pintu geser di kedua ujung lorong
+    for (const [z, face] of [[HA_Z0, -1], [HA_Z1, 1]]) {
+      const door = new THREE.Mesh(new THREE.PlaneGeometry(HA_W, ROOF_Y), panelMat);
+      door.position.set(cx, ROOF_Y / 2, z);
+      door.renderOrder = 2;
+      scene.add(door);
+      for (const x of [HA_X0 + 0.03, HA_X0 + HA_W / 2, HA_X1 - 0.03]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.05, ROOF_Y, 0.05), frameMat2);
+        post.position.set(s * x, ROOF_Y / 2, z);
+        scene.add(post);
+      }
+      const handle = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.3, 0.04), mat(0xe2e8f0, { metalness: 0.8 }));
+      handle.position.set(s * (HA_X0 + HA_W / 2 - 0.12), 1.05, z + face * 0.04);
+      scene.add(handle);
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.27), new THREE.MeshBasicMaterial({ map: doorSign, side: THREE.DoubleSide }));
+      sign.position.set(cx, ROOF_Y - 0.3, z + face * 0.03);
+      if (face < 0) sign.rotation.y = Math.PI;
+      scene.add(sign);
+    }
+    // Cerobong dari atap ke saluran balik di plafon
+    for (const z of CHIMNEY_Z) boxWithEdges(DUCT_W, DUCT_Y0 - ROOF_Y, 1.0, ductMat, s * DUCT_X, (ROOF_Y + DUCT_Y0) / 2, z);
+    // Saluran balik di plafon: dari atas lorong panas sampai dinding kaca ruang pendingin
+    const dz0 = CHIMNEY_Z[0] - 0.5, dz1 = BACK - 0.02;
+    boxWithEdges(DUCT_W, DUCT_Y1 - DUCT_Y0, dz1 - dz0, ductMat, s * DUCT_X, (DUCT_Y0 + DUCT_Y1) / 2, (dz0 + dz1) / 2);
   }
 
   // Partikel aliran udara
@@ -675,8 +734,23 @@ export function createDataCenter(container, { onRackClick, onLaptopClick, onExit
   const cold = [], hotAir = [];
   const rnd = (a, b) => a + Math.random() * (b - a);
   const spawnCold = (p = {}) => Object.assign(p, { x: rnd(-1.75, 1.75), y: 0.02, z: rnd(AISLE_Z0, AISLE_Z1), vy: rnd(0.5, 0.9), life: rnd(0, 1) });
-  const spawnHot = (p = {}) => { const s = Math.random() < 0.5 ? -1 : 1; return Object.assign(p, { s, x: s * 3.3, y: rnd(0.2, 2.1), z: rnd(AISLE_Z0, AISLE_Z1), phase: 0 }); };
-  for (let i = 0; i < AIR; i++) { cold.push(spawnCold()); const h = spawnHot(); h.x = h.s * rnd(3.3, 4.2); h.y = rnd(0.3, 4.1); hotAir.push(h); }
+  // Udara panas keluar dari belakang rak ke dalam lorong panas tertutup
+  const spawnHot = (p = {}) => {
+    const s = Math.random() < 0.5 ? -1 : 1;
+    const z = rnd(HA_Z0 + 0.1, HA_Z1 - 0.1);
+    const cz = Math.abs(z - CHIMNEY_Z[0]) < Math.abs(z - CHIMNEY_Z[1]) ? CHIMNEY_Z[0] : CHIMNEY_Z[1];
+    return Object.assign(p, { s, x: s * (HA_X0 + 0.05), y: rnd(0.2, 2.1), z, cz, stage: 0, phase: 0 });
+  };
+  for (let i = 0; i < AIR; i++) {
+    cold.push(spawnCold());
+    const h = spawnHot();
+    // sebar awal di sepanjang jalur
+    const r = Math.random();
+    if (r < 0.5) { h.x = h.s * rnd(HA_X0 + 0.1, HA_X1 - 0.1); }
+    else if (r < 0.7) { h.stage = 1; h.x = h.s * rnd(DUCT_X - 0.35, DUCT_X + 0.35); h.z = h.cz + rnd(-0.4, 0.4); h.y = rnd(ROOF_Y, DUCT_Y0); }
+    else { h.stage = 2; h.x = h.s * rnd(DUCT_X - 0.35, DUCT_X + 0.35); h.y = rnd(DUCT_Y0 + 0.08, DUCT_Y1 - 0.08); h.z = rnd(h.cz, BACK - 0.1); }
+    hotAir.push(h);
+  }
   let airLevel = 1; // 0 = mati, 1 = normal, 2 = disorot
 
   // Rak kabel di atas rak (cable tray)
@@ -1053,6 +1127,10 @@ export function createDataCenter(container, { onRackClick, onLaptopClick, onExit
       const cz = (FRONT + COOL_BACK) / 2;
       camTarget.set(Math.sin(yaw) * (HALF - 0.5), 3.8 + pitch * 2, cz + Math.cos(yaw) * ((COOL_BACK - FRONT) / 2 - 0.5));
       lookTarget.set(0, 1.0, cz);
+    } else if (view === "hotaisle") {
+      // Memandang lorong panas tertutup kanan dari ujung belakangnya: pintu, atap, cerobong, saluran plafon
+      camTarget.set(0.6 + yaw * 2.5, 3.1 + pitch * 2, 3.6);
+      lookTarget.set(HA_X0 + HA_W / 2 + yaw * 1.5, 2.2, -1.6);
     } else if (view === "cooling") {
       camTarget.set(0.5 + yaw * 3, 2.6 + pitch * 2, BACK - 4.4);
       lookTarget.set(yaw * 2, 1.5, BACK + 2.4);
@@ -1122,8 +1200,10 @@ export function createDataCenter(container, { onRackClick, onLaptopClick, onExit
     for (const c of cracs) for (const f of c.fans) f.rotation.y += c.on ? dt * 14 : 0;
     for (const f of chFans) f.rotation.y += dt * 10;
     if (airOn) {
-      const k = focus === "support" ? 1 : 0.75;
-      coldPts.material.opacity = hotPts.material.opacity = focus === "support" ? 0.95 : 0.55;
+      const show = focus === "support" || view === "hotaisle" || view === "cooling";
+      const k = show ? 1 : 0.75;
+      coldPts.material.opacity = hotPts.material.opacity = show ? 0.95 : 0.55;
+      hotPts.material.size = view === "hotaisle" ? 0.07 : 0.045;
       const cp = coldPts.geometry.attributes.position.array;
       cold.forEach((p, i) => {
         p.y += p.vy * dt * k;
@@ -1136,15 +1216,22 @@ export function createDataCenter(container, { onRackClick, onLaptopClick, onExit
       coldPts.geometry.attributes.position.needsUpdate = true;
       const hp = hotPts.geometry.attributes.position.array;
       hotAir.forEach((p, i) => {
-        if (p.y < 4.05) {
-          p.x += p.s * dt * k * 0.5;
-          if (Math.abs(p.x) > 4.3) p.x = p.s * 4.3;
-          p.y += dt * k * (0.35 + Math.abs(p.x) * 0.1);
+        const ax = Math.abs(p.x);
+        if (p.stage === 0) {
+          // di dalam lorong panas tertutup: menjauh dari rak, naik ke atap, menuju cerobong
+          p.x = p.s * Math.min(ax + dt * k * 0.45, HA_X1 - 0.08);
+          p.y = Math.min(p.y + dt * k * 0.45, ROOF_Y - 0.06);
+          p.z += (p.cz - p.z) * dt * k * (p.y > 1.6 ? 1.2 : 0.3);
+          if (p.y > ROOF_Y - 0.25 && Math.abs(p.z - p.cz) < 0.4) p.stage = 1;
+        } else if (p.stage === 1) {
+          // naik lewat cerobong
+          p.x = p.s * (ax + (DUCT_X - ax) * dt * 2);
+          p.y += dt * k * 1.1;
+          if (p.y > DUCT_Y0 + 0.2) p.stage = 2;
         } else {
-          // di bawah plafon: mengalir kembali ke CRAC
-          p.y = 4.1;
-          p.z += dt * k * 1.4;
-          p.x += (p.s * 2.3 - p.x) * dt;
+          // saluran balik di plafon: mengalir ke ruang pendingin
+          p.y += ((DUCT_Y0 + DUCT_Y1) / 2 + Math.sin(p.z * 3 + ax * 5) * 0.12 - p.y) * dt * 2;
+          p.z += dt * k * 1.5;
         }
         if (p.z > BACK - 0.1) spawnHot(p);
         hp[i * 3] = p.x; hp[i * 3 + 1] = p.y; hp[i * 3 + 2] = p.z;
