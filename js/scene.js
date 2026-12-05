@@ -8,6 +8,7 @@ import { createWalker } from "./walker.js";
 import { attachGestures } from "./gestures.js";
 import { addNetworkLab } from "./netlab3d.js";
 import { addAiLab } from "./ailab3d.js";
+import { addDsaLab } from "./dsalab3d.js";
 
 export function createClassroom(container, { onExit, onViewChange, onLaptopClick, lab = "classroom" } = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -126,7 +127,7 @@ export function createClassroom(container, { onExit, onViewChange, onLaptopClick
   }
   // Lab jaringan: rak router/switch dan meja praktik berisi PC + laptop
   // Lab AI: rak GPU, layar dinding, dan meja praktik dengan laptop
-  const netlab = lab === "netlab" ? addNetworkLab(scene) : lab === "ailab" ? addAiLab(scene) : null;
+  const netlab = lab === "netlab" ? addNetworkLab(scene) : lab === "ailab" ? addAiLab(scene) : lab === "dsalab" ? addDsaLab(scene) : null;
   // Avatar sendiri bisa berjalan di dalam kelas
   const walker = createWalker({
     bounds: { x0: -6.6, x1: 6.6, z0: -3.55, z1: 6.6 },

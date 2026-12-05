@@ -683,3 +683,62 @@ input::placeholder, textarea::placeholder { color: #94a3b8 !important; -webkit-t
 .nx-physimg { max-height: 200px; }
 .cx-steps li code, #practice-box .steps code { white-space: nowrap; }
 .cx-steps li small, #practice-box .steps small { display: inline-block; margin-top: 4px; color: #475569; }
+
+/* ===== DSA Workbench (lab Struktur Data & Algoritma) ===== */
+.dsa .ai-nav button.on { background: #ccfbf1; color: #115e59; }
+.dsa .cx-top { background: #134e4a; }
+.dsa-array { display: flex; flex-wrap: wrap; gap: 4px; margin: 10px 0; }
+.dsa-cell { min-width: 44px; padding: 4px 6px 6px; border: 2px solid #cbd5e1; border-radius: 8px; background: #fff; text-align: center; display: grid; transition: background .2s, opacity .2s; }
+.dsa-cell small { font-size: .68rem; color: #64748b; }
+.dsa-cell b { font-size: .95rem; }
+.dsa-cell i { font-size: .62rem; font-style: normal; color: #0f766e; font-weight: 700; min-height: .8rem; }
+.dsa-cell.out { opacity: .3; }
+.dsa-cell.cur { background: #fef3c7; border-color: #d97706; }
+.dsa-cell.hit { background: #bbf7d0; border-color: #16a34a; }
+.dsa-cell.full { background: #f0fdfa; border-color: #14b8a6; }
+.dsa-cell.empty b { color: #cbd5e1; }
+.dsa-note { background: #f1f5f9; border-radius: 8px; padding: 8px 10px; font-size: .85rem; margin: 8px 0; min-height: 1.2em; }
+.dsa-msg { font-size: .85rem; margin: 8px 0; min-height: 1.2em; }
+.dsa-msg.ok { color: #0f766e; }
+.dsa-msg.err { color: #b91c1c; font-weight: 600; }
+.dsa-player { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: .8rem; color: #475569; }
+.dsa-player select { font: inherit; padding: 3px 6px; border-radius: 6px; border: 1px solid #cbd3df; }
+.dsa-frame { font-variant-numeric: tabular-nums; }
+.dsa-algos { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.dsa-bars rect { fill: #38bdf8; }
+.dsa-bars rect.cmp { fill: #f59e0b; }
+.dsa-bars rect.swap { fill: #ef4444; }
+.dsa-bars rect.set { fill: #a78bfa; }
+.dsa-bars rect.done { fill: #22c55e; }
+.dsa-bars text.v { font-size: 11px; fill: #475569; text-anchor: middle; }
+.dsa-row { display: flex; gap: 18px; flex-wrap: wrap; align-items: flex-start; }
+.dsa-stack { display: grid; gap: 3px; width: 150px; padding: 6px; border: 3px solid #334155; border-top: 0; border-radius: 0 0 10px 10px; }
+.dsa-slot { height: 30px; border-radius: 6px; border: 1px dashed #cbd5e1; display: flex; align-items: center; justify-content: center; position: relative; font-weight: 700; }
+.dsa-slot small { position: absolute; left: 6px; font-size: .65rem; color: #94a3b8; font-weight: 400; }
+.dsa-slot.full { background: #ccfbf1; border: 1px solid #14b8a6; }
+.dsa-slot em { position: absolute; right: -54px; font-size: .72rem; color: #0f766e; font-style: normal; }
+.dsa-trace { font-size: .78rem; }
+.dsa-trace code { white-space: nowrap; }
+.dsa-mode { margin: 4px 0 10px; }
+.dsa-list { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0; }
+.dsa-head, .dsa-null { font-weight: 700; color: #0f766e; font-size: .85rem; }
+.dsa-null { color: #64748b; }
+.dsa-arrow { color: #64748b; font-weight: 700; }
+.dsa-node { border: 2px solid #14b8a6; border-radius: 8px; background: #fff; text-align: center; overflow: hidden; }
+.dsa-node small { display: block; font-size: .62rem; color: #64748b; padding: 1px 6px; background: #f1f5f9; }
+.dsa-node > div { display: flex; }
+.dsa-node b { padding: 5px 10px; border-right: 1px solid #99f6e4; }
+.dsa-node span { padding: 5px 8px; font-size: .7rem; color: #475569; align-self: center; }
+.dsa-node.hit { background: #fef3c7; border-color: #d97706; }
+.dsa-tree .dsa-tn circle { fill: #f0fdfa; stroke: #14b8a6; }
+.dsa-tree .dsa-tn.seen circle { fill: #fde68a; stroke: #d97706; }
+.ai-node.cur circle { fill: #f97316 !important; stroke: #c2410c !important; }
+.dsa-hash { display: grid; gap: 3px; margin-top: 8px; }
+.dsa-hrow { display: grid; grid-template-columns: 34px 1fr; align-items: center; gap: 8px; padding: 4px 8px; border: 1px solid #e2e8f0; border-radius: 6px; background: #fff; min-height: 30px; }
+.dsa-hrow small { color: #64748b; font-weight: 700; }
+.dsa-hrow.hit { background: #fef3c7; border-color: #d97706; }
+.dsa-chain { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.dsa-chain b { padding: 1px 8px; border: 1px solid #14b8a6; border-radius: 5px; background: #f0fdfa; }
+.dsa-code summary { cursor: pointer; font-weight: 700; padding: 8px 0; }
+.dsa-code pre, .dsa-adj { background: #0b1220; color: #e2e8f0; padding: 12px 14px; border-radius: 10px; font-size: .78rem; overflow: auto; line-height: 1.45; }
+.dsa-adj { font-size: .8rem; }
