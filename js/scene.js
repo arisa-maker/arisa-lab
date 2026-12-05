@@ -3,8 +3,9 @@
 import * as THREE from "../vendor/three.module.min.js";
 import { mat, makeCharacter, makeNameTag, lookFromId, SKIN, SHIRT, HAIR, HIJAB } from "./characters.js";
 import { BOARD_W, BOARD_H, parseBlocks, layoutBoard, drawBoard } from "./board.js";
+import { makeExitDoor } from "./exitdoor.js";
 
-export function createClassroom(container) {
+export function createClassroom(container, { onExit } = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
@@ -71,6 +72,11 @@ export function createClassroom(container) {
   tDesk.castShadow = tDesk.receiveShadow = true;
   scene.add(tDesk);
 
+  // Pintu keluar ke lorong (dinding depan, sisi kiri papan)
+  const exitDoor = makeExitDoor();
+  exitDoor.group.position.set(-6.0, 0, -3.99);
+  scene.add(exitDoor.group);
+
   // Guru
   const teacher = makeCharacter({ skin: SKIN[0], shirt: 0x2f6fde, hair: 0x3a3f58, pants: 0x222831, hijab: true, scale: 1.08 });
   teacher.position.set(-4.6, 0, -3.0);
@@ -127,10 +133,29 @@ export function createClassroom(container) {
   // Interaksi kamera
   let yaw = 0, pitch = 0, tYaw = 0, tPitch = 0, drag = null;
   const el = renderer.domElement;
-  el.addEventListener("pointerdown", (e) => (drag = { x: e.clientX, y: e.clientY, yaw: tYaw, pitch: tPitch }));
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  function pickExit(e) {
+    const r = el.getBoundingClientRect();
+    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    return ray.intersectObjects(exitDoor.hits, false).length > 0;
+  }
+  el.addEventListener("pointerdown", (e) => (drag = { x: e.clientX, y: e.clientY, yaw: tYaw, pitch: tPitch, moved: false }));
+  el.addEventListener("pointerup", (e) => {
+    if (drag && !drag.moved && pickExit(e)) onExit?.();
+  });
   window.addEventListener("pointerup", () => (drag = null));
   window.addEventListener("pointermove", (e) => {
-    if (!drag) return;
+    if (!running) return;
+    if (!drag) {
+      if (e.target === el) {
+        const over = pickExit(e);
+        exitDoor.setHover(over);
+        el.style.cursor = over ? "pointer" : "grab";
+      }
+      return;
+    }
+    if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 6) drag.moved = true;
     tYaw = THREE.MathUtils.clamp(drag.yaw - (e.clientX - drag.x) * 0.004, -0.7, 0.7);
     tPitch = THREE.MathUtils.clamp(drag.pitch + (e.clientY - drag.y) * 0.003, -0.25, 0.35);
   });
@@ -175,6 +200,7 @@ export function createClassroom(container) {
     camera.position.lerp(camTarget, 0.1);
     curLook.lerp(lookTarget, 0.1);
     camera.lookAt(curLook);
+    exitDoor.update(t);
 
     const tu = teacher.userData;
     const talking = now < talkingUntil;

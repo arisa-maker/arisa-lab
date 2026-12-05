@@ -7,6 +7,7 @@ import * as THREE from "../vendor/three.module.min.js";
 import { mat, makeCharacter, makeNameTag, lookFromId, animateWalk, SKIN, SHIRT, HAIR, HIJAB } from "./characters.js";
 import { BOARD_W, BOARD_H, parseBlocks, layoutBoard, drawBoard } from "./board.js";
 import { devicesOf, defaultCables, peerMap, analyze } from "./hardware.js";
+import { makeExitDoor } from "./exitdoor.js";
 
 export const RACK_TYPES = {
   network: { color: 0xf59e0b, css: "#f59e0b", led: 0xfbbf24, short: "JARINGAN" },
@@ -183,7 +184,7 @@ const angleLerp = (a, b, k) => {
   return a + d * k;
 };
 
-export function createDataCenter(container, { onRackClick, onLaptopClick } = {}) {
+export function createDataCenter(container, { onRackClick, onLaptopClick, onExit } = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
@@ -285,6 +286,11 @@ export function createDataCenter(container, { onRackClick, onLaptopClick } = {})
     rod.position.set(x, 4.3, -4.9);
     scene.add(rod);
   }
+
+  // Pintu keluar ke lorong kantor (dinding depan, sisi kanan layar materi)
+  const exitDoor = makeExitDoor({ w: 0.9, frameColor: 0x1f2937, leafColor: 0x64748b });
+  exitDoor.group.position.set(2.98, 0, FRONT + 0.01);
+  scene.add(exitDoor.group);
 
   // ---------- Layar materi (seperti papan tulis) ----------
   const BW = 4.6, BH = (BW * BOARD_H) / BOARD_W, BY = 1.95, BZ = FRONT + 0.07;
@@ -882,14 +888,16 @@ export function createDataCenter(container, { onRackClick, onLaptopClick } = {})
     const r = el.getBoundingClientRect();
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
-    const hit = ray.intersectObjects(clickables, false)[0];
+    const hit = ray.intersectObjects([...clickables, ...exitDoor.hits], false)[0];
+    if (hit?.object.userData.exit) return { exit: true };
     return hit?.object.userData.rack || null;
   }
   el.addEventListener("pointerdown", (e) => (drag = { x: e.clientX, y: e.clientY, yaw: tYaw, pitch: tPitch, moved: false }));
   el.addEventListener("pointerup", (e) => {
     if (drag && !drag.moved) {
       const r = pick(e);
-      if (r?.laptop) onLaptopClick?.();
+      if (r?.exit) onExit?.();
+      else if (r?.laptop) onLaptopClick?.();
       else if (r) { r.glowUntil = performance.now() + 900; onRackClick?.(r); }
     }
   });
@@ -897,7 +905,11 @@ export function createDataCenter(container, { onRackClick, onLaptopClick } = {})
   window.addEventListener("pointermove", (e) => {
     if (!running) return;
     if (!drag) {
-      if (e.target === el) el.style.cursor = pick(e) ? "pointer" : "grab";
+      if (e.target === el) {
+        const r = pick(e);
+        exitDoor.setHover(!!r?.exit);
+        el.style.cursor = r ? "pointer" : "grab";
+      }
       return;
     }
     if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 6) drag.moved = true;
@@ -982,8 +994,8 @@ export function createDataCenter(container, { onRackClick, onLaptopClick } = {})
     if (view === "board") {
       const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
       const dist = Math.max((BH + 0.4) / 2 / tanV, (BW + 0.4) / 2 / (tanV * camera.aspect));
-      camTarget.set(yaw * 4, BY + pitch * 1.5, Math.min(BZ + dist, 3));
-      lookTarget.set(yaw * 4, BY + pitch * 1.5, BZ);
+      camTarget.set(yaw * 1.1, BY + pitch * 1.5, Math.min(BZ + dist, 3));
+      lookTarget.set(yaw * 4.6, BY + pitch * 1.5, BZ);
     } else if (view === "laptop") {
       camTarget.set(0.5 + yaw * 3, 1.8 + pitch * 2, -2.75);
       lookTarget.set(DESK.x, 1.15, DESK.z - 0.35);
@@ -1005,6 +1017,7 @@ export function createDataCenter(container, { onRackClick, onLaptopClick } = {})
     camera.position.lerp(camTarget, 0.08);
     curLook.lerp(lookTarget, 0.08);
     camera.lookAt(curLook);
+    exitDoor.update(t);
 
     // LED berkedip
     for (const list of Object.values(ledMats))

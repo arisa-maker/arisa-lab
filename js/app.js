@@ -402,6 +402,9 @@ function onUserChanged() {
   if (building && !$("#home").hidden) building.setName(u?.name || "", lookId);
 }
 
+// Pintu keluar 3D: kembali ke lorong, berdiri di depan pintu divisi ini
+function exitToCorridor() { location.hash = "beranda"; }
+
 // ---------- Ruang 3D per jenis (kelas biasa / data center) ----------
 const rooms = {};
 function getRoom(kind) {
@@ -410,7 +413,7 @@ function getRoom(kind) {
     const layer = document.createElement("div");
     layer.className = "stage-layer";
     $("#stage").appendChild(layer);
-    const api = kind === "datacenter" ? createDataCenter(layer, { onRackClick: (r) => labApi?.rackClicked(r), onLaptopClick: () => labApi?.laptopClicked() }) : createClassroom(layer);
+    const api = kind === "datacenter" ? createDataCenter(layer, { onRackClick: (r) => labApi?.rackClicked(r), onLaptopClick: () => labApi?.laptopClicked(), onExit: exitToCorridor }) : createClassroom(layer, { onExit: exitToCorridor });
     rooms[kind] = { layer, api };
   }
   return rooms[kind].api;
@@ -422,7 +425,7 @@ function setupRoomTexts(course) {
     ? "Baca materinya di layar depan ruang data center. Klik rak untuk melihat isinya, lalu jawab pertanyaan berikut."
     : "Baca materinya di papan tulis, lalu jawab pertanyaan berikut.";
   $("#board-zoom-btn").textContent = dc ? "🔍 Perbesar layar" : "🔍 Perbesar papan";
-  $(".back").textContent = "← Kembali ke kantor";
+  $(".back").textContent = "🚪 Keluar ke lorong";
   syncViewButtons();
 }
 
