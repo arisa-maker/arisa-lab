@@ -165,6 +165,10 @@ export function addNetworkLab(scene) {
       { x0: BENCH.x - 0.55, x1: 7, z0: BENCH.z - 1.4, z1: BENCH.z + 1.4 },
     ],
     laptopWorld: new THREE.Vector3(BENCH.x - 0.12, 0.9, BENCH.z + 0.95),
+    views: {
+      laptop: { cam: [3.3, 2.3, 4.9], look: [6.0, 1.0, 2.6], yaw: 2 },
+      rack: { cam: [3.9, 1.75, 1.2], look: [6.3, 1.25, 1.0], yaw: 1.5 },
+    },
     setPractice(state) { practice = state; marker.visible = !!state; },
     update(t) {
       const api = practice?.$;

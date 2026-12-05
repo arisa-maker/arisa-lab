@@ -35,7 +35,8 @@ export function createNetConsole(dialog, net, { getSteps, onClose } = {}) {
   let tool = "select"; // select | straight | cross | console | serial | cut
   let pick = null; // {dev, port} ujung pertama kabel
   let selected = "PC1";
-  let pcTab = "ip";
+  let pcTab = "desktop"; // physical | config | desktop (seperti jendela PC di Packet Tracer)
+  let pcApp = null; // null (layar desktop) | "ip" | "cmd"
   const terms = {}; // dev -> {lines[], stack[], hist[], hi}
 
   dialog.innerHTML = "";
@@ -170,7 +171,7 @@ export function createNetConsole(dialog, net, { getSteps, onClose } = {}) {
     say(`Kabel ${info} dicabut.`, true);
   }
   function clickDevice(id, e) {
-    if (tool === "select" || tool === "cut") { selected = id; portMenu.hidden = true; drawTopo(); renderDev(); return; }
+    if (tool === "select" || tool === "cut") { if (id !== selected) { pcTab = "desktop"; pcApp = null; } selected = id; portMenu.hidden = true; drawTopo(); renderDev(); return; }
     // mode kabel: tampilkan pilihan port
     const want = tool === "console" ? "console" : tool === "serial" ? "serial" : "eth";
     const ports = INVENTORY[id].ports;
@@ -329,50 +330,97 @@ export function createNetConsole(dialog, net, { getSteps, onClose } = {}) {
       h("div", { class: "nx-devhead" }, h("h3", {}, `${hostLabel(id)}${hostLabel(id) !== id ? ` (${id})` : ""}`), h("small", {}, type)),
       h("details", { class: "nx-portsbox" }, h("summary", {}, "Port & kabel"), h("ul", {}, ports)));
     if (D.type === "pc") {
-      const tabs = h("div", { class: "cx-tabs" },
-        h("button", { class: pcTab === "ip" ? "on" : "", onclick: () => { pcTab = "ip"; renderDev(); } }, "IP Configuration"),
-        h("button", { class: pcTab === "cmd" ? "on" : "", onclick: () => { pcTab = "cmd"; renderDev(); } }, "Command Prompt"));
-      devPanel.append(tabs, pcTab === "ip" ? ipForm(id) : terminalView(id));
+      devPanel.innerHTML = "";
+      devPanel.append(pcWindow(id, ports));
     } else {
       devPanel.append(h("p", { class: "cx-muted nx-cli-hint" }, "CLI: mulai dengan ", h("code", {}, "enable"), " lalu ", h("code", {}, "configure terminal"), ". Ketik ", h("code", {}, "?"), " untuk bantuan."), terminalView(id));
     }
   }
-  function ipForm(id) {
+  // Jendela PC ala Packet Tracer: tab Physical / Config / Desktop; Desktop berisi ikon aplikasi
+  function pcWindow(id, ports) {
+    const tabBtn = (k, label) => h("button", { class: pcTab === k ? "on" : "", "data-pctab": k, onclick: () => { pcTab = k; renderDev(); } }, label);
+    const win = h("div", { class: "pt-win" },
+      h("div", { class: "pt-title" }, h("span", {}, "🖥️ ", id), h("small", {}, "PC")),
+      h("div", { class: "pt-tabs" }, tabBtn("physical", "Physical"), tabBtn("config", "Config"), tabBtn("desktop", "Desktop")));
+    const body = h("div", { class: "pt-body" });
+    win.append(body);
+    if (pcTab === "physical") {
+      body.append(h("p", { class: "cx-muted" }, "Port fisik PC dan kabel yang terpasang."), h("ul", { class: "nx-physports" }, ports));
+    } else if (pcTab === "config") {
+      body.append(h("div", { class: "pt-cfg" }, h("div", { class: "pt-cfgnav" }, h("b", {}, "INTERFACE"), h("span", { class: "on" }, "FastEthernet0")), ipForm(id, "FastEthernet0")));
+    } else if (!pcApp) {
+      const app = (k, icon, label, ok = true) => h("button", { class: `pt-app ${ok ? "" : "off"}`, "data-app": k, disabled: !ok, title: ok ? label : "Tidak dipakai di lab ini", onclick: () => { pcApp = k; renderDev(); } }, h("span", { class: "pt-ico" }, icon), label);
+      body.append(h("div", { class: "pt-desktop" },
+        app("ip", "🌐", "IP Configuration"),
+        app("cmd", "⌨️", "Command Prompt"),
+        app("web", "🧭", "Web Browser", false),
+        app("term", "🖧", "Terminal", false),
+        app("mail", "✉️", "Email", false),
+        app("text", "📝", "Text Editor", false)));
+    } else {
+      const title = pcApp === "ip" ? "IP Configuration" : "Command Prompt";
+      body.append(h("div", { class: "pt-appwin" },
+        h("div", { class: "pt-apptitle" }, h("b", {}, title), h("button", { class: "pt-x", "aria-label": `Tutup ${title}`, onclick: () => { pcApp = null; renderDev(); } }, "X")),
+        pcApp === "ip" ? ipForm(id, "FastEthernet0") : terminalView(id)));
+    }
+    return win;
+  }
+  // Isian IP seperti Packet Tracer: tidak ada tombol simpan, nilai langsung dipakai saat pindah kolom / Enter
+  function ipForm(id, ifname) {
     const D = net.dev(id);
-    const f = h("form", { class: "cx-card nx-ipform" });
-    const mode = h("div", { class: "cx-row" },
-      h("label", { class: "cx-check" }, h("input", { type: "radio", name: "ipm", value: "static", checked: !D.dhcp }), "Static"),
-      h("label", { class: "cx-check" }, h("input", { type: "radio", name: "ipm", value: "dhcp", checked: D.dhcp }), "DHCP"));
-    const fld = (label, name, val, ph) => h("label", { class: "cx-field" }, label, h("input", { name, value: val || "", placeholder: ph, inputmode: "decimal", autocomplete: "off" }));
-    f.append(h("h3", {}, "IP Configuration"), mode,
-      fld("IPv4 Address", "ip", D.ip, "192.168.1.10"),
-      fld("Subnet Mask", "mask", D.mask, "255.255.255.0"),
-      fld("Default Gateway", "gw", D.gw, "192.168.1.1"),
-      h("div", { class: "cx-row" }, h("button", { class: "cx-btn", type: "submit" }, "Simpan")));
-    const dis = () => { for (const n of ["ip", "mask", "gw"]) f.elements[n].disabled = f.elements.ipm.value === "dhcp"; };
+    const f = h("form", { class: "nx-ipform pt-ipform" });
+    const mode = h("div", { class: "pt-mode" },
+      h("b", {}, "IP Configuration"),
+      h("label", { class: "cx-check" }, h("input", { type: "radio", name: "ipm", value: "dhcp", checked: D.dhcp }), "DHCP"),
+      h("label", { class: "cx-check" }, h("input", { type: "radio", name: "ipm", value: "static", checked: !D.dhcp }), "Static"));
+    const fld = (label, name, val) => h("label", { class: "pt-field" }, h("span", {}, label), h("input", { name, value: val || "", inputmode: "decimal", autocomplete: "off", spellcheck: "false" }));
+    const status = h("p", { class: "pt-status" });
+    f.append(h("div", { class: "pt-if" }, "Interface ", h("b", {}, ifname)), mode,
+      fld("IPv4 Address", "ip", D.ip),
+      fld("Subnet Mask", "mask", D.mask),
+      fld("Default Gateway", "gw", D.gw),
+      fld("DNS Server", "dns", D.dns),
+      status);
+    const dis = () => { for (const n of ["ip", "mask", "gw", "dns"]) f.elements[n].disabled = f.elements.ipm.value === "dhcp"; };
+    if (D.dhcp) status.textContent = D.ip ? "DHCP request successful." : "DHCP failed. APIPA is being used.";
     mode.addEventListener("change", () => {
       dis();
       if (f.elements.ipm.value === "dhcp") {
+        status.textContent = "Requesting IP Address...";
         const r = net.dhcpRequest(id);
         net.changed({ type: "dhcp" });
         if (r.ok) say(`DHCP berhasil: ${id} mendapat ${r.ip} dari ${r.server}.`, true);
         else { say(r.reason === "nolink" ? "DHCP gagal: kabel PC belum tersambung." : "DHCP gagal: tidak ada server DHCP di jaringan ini. Kembali ke Static atau siapkan pool DHCP di router.", false); D.dhcp = true; net.changed({ type: "dhcp" }); }
         renderDev();
+      } else {
+        D.dhcp = false;
+        net.changed({ type: "pc" });
       }
     });
     setTimeout(dis, 0);
-    f.addEventListener("submit", (e) => {
-      e.preventDefault();
-      if (f.elements.ipm.value === "dhcp") return;
-      const ip = f.elements.ip.value.trim(), mask = f.elements.mask.value.trim(), gw = f.elements.gw.value.trim();
-      if (ip && ip2n(ip) == null) return say("Alamat IP tidak valid. Contoh: 192.168.1.10", false);
-      if (mask && maskBits(mask) == null) return say("Subnet mask tidak valid. Contoh: 255.255.255.0", false);
-      if (gw && ip2n(gw) == null) return say("Default gateway tidak valid.", false);
-      Object.assign(D, { ip, mask: mask || (ip ? "255.255.255.0" : ""), gw, dhcp: false });
+    // Seperti Packet Tracer: setelah IP diisi, subnet mask default terisi otomatis sesuai kelasnya
+    const defMask = (ip) => { const a = +ip.split(".")[0]; return a < 128 ? "255.0.0.0" : a < 192 ? "255.255.0.0" : "255.255.255.0"; };
+    const apply = (name) => {
+      const el = f.elements[name];
+      const v = el.value.trim();
+      if (v && (name === "mask" ? maskBits(v) == null : ip2n(v) == null)) {
+        say(name === "mask" ? "Subnet mask tidak valid. Contoh: 255.255.255.0" : `${name === "ip" ? "Alamat IP" : name === "gw" ? "Default gateway" : "DNS server"} tidak valid. Contoh: 192.168.1.10`, false);
+        el.classList.add("bad");
+        return;
+      }
+      el.classList.remove("bad");
+      if (D[name] === v && !(name === "ip" && v && !D.mask)) return;
+      D[name] = v;
+      D.dhcp = false;
+      if (name === "ip" && v && !f.elements.mask.value.trim()) { D.mask = defMask(v); f.elements.mask.value = D.mask; }
       net.changed({ type: "pc" });
-      say(`${id} disimpan: ${D.ip || "-"} / ${D.mask || "-"}, gateway ${D.gw || "-"}.`, true);
-      renderDev();
-    });
+      say(`${id} FastEthernet0: ${D.ip || "-"} / ${D.mask || "-"}, gateway ${D.gw || "-"}.`, true);
+    };
+    for (const n of ["ip", "mask", "gw", "dns"]) {
+      f.elements[n].addEventListener("change", () => apply(n));
+      f.elements[n].addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); apply(n); } });
+    }
+    f.addEventListener("submit", (e) => e.preventDefault());
     return f;
   }
 
@@ -385,7 +433,7 @@ export function createNetConsole(dialog, net, { getSteps, onClose } = {}) {
     stepsEl.append(
       h("details", { open: window.innerWidth > 900 },
         h("summary", {}, h("small", {}, d.label), h("b", {}, d.title)),
-        h("ol", {}, d.steps.map((st) => h("li", { class: st.done ? "done" : "" }, h("span", { class: "tick" }, st.done ? "✓" : ""), h("div", {}, h("span", { html: st.text }), st.dev && !st.done ? h("button", { class: "cx-where", onclick: () => { tool = "select"; selected = st.dev; if (st.tab) pcTab = st.tab; renderAll(); } }, `→ buka ${st.dev}`) : null)))),
+        h("ol", {}, d.steps.map((st) => h("li", { class: st.done ? "done" : "" }, h("span", { class: "tick" }, st.done ? "✓" : ""), h("div", {}, h("span", { html: st.text }), st.dev && !st.done ? h("button", { class: "cx-where", onclick: () => { tool = "select"; selected = st.dev; if (st.tab) { pcTab = "desktop"; pcApp = st.tab; } renderAll(); } }, `→ buka ${st.dev}`) : null)))),
         d.complete ? h("p", { class: "cx-done" }, "🎉 Praktikum selesai! Tutup laptop untuk lanjut.") : null));
   }
 
