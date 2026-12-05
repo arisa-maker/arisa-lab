@@ -63,7 +63,7 @@ Di setiap ruangan ada **guru virtual** yang menjelaskan materi dan **mahasiswa v
 
 > 💡 Aktifkan suara guru dengan tombol **🔇 Suara guru**. Bila perangkat belum punya suara Bahasa Indonesia, lab menampilkan petunjuk cara memasangnya.
 
-Tautan langsung: [Beranda](https://arisa-maker.github.io/arisa-lab/#beranda) · [Kelas Cloud Computing](https://arisa-maker.github.io/arisa-lab/#kelas-cloud-computing) · [Praktikum Cloud Computing](https://arisa-maker.github.io/arisa-lab/#praktikum-cloud-computing) · [Kelas Dasar Pemrograman](https://arisa-maker.github.io/arisa-lab/#kelas-dasar-pemrograman) · [Kelas Jaringan Komputer](https://arisa-maker.github.io/arisa-lab/#kelas-jaringan-komputer)
+Tautan langsung: [Beranda](https://arisa-maker.github.io/arisa-lab/#beranda) · [Kelas Cloud Computing](https://arisa-maker.github.io/arisa-lab/#kelas-cloud-computing) · [Praktikum Cloud Computing](https://arisa-maker.github.io/arisa-lab/#praktikum-cloud-computing) · [Kelas Dasar Pemrograman](https://arisa-maker.github.io/arisa-lab/#kelas-dasar-pemrograman) · [Kelas Jaringan Komputer](https://arisa-maker.github.io/arisa-lab/#kelas-jaringan-komputer) · [Kelas Kecerdasan Buatan](https://arisa-maker.github.io/arisa-lab/#kelas-kecerdasan-buatan)
 
 ## 🏬 Divisi & Mata Kuliah
 
@@ -72,10 +72,10 @@ Tautan langsung: [Beranda](https://arisa-maker.github.io/arisa-lab/#beranda) · 
 | CC301 | **Cloud Computing** | Data center | 10 | 8 | ✅ Dibuka |
 | IF101 | **Dasar Pemrograman** | Ruang kelas | 5 | – | ✅ Dibuka |
 | JK302 | **Jaringan Komputer** | Lab jaringan | 8 | 8 | ✅ Dibuka |
+| AI401 | **Kecerdasan Buatan** | Lab AI | 10 | 8 | ✅ Dibuka |
 | SD201 | Struktur Data | – | – | – | 🔒 Segera |
 | BD202 | Basis Data | – | – | – | 🔒 Segera |
 | PW301 | Pemrograman Web | – | – | – | 🔒 Segera |
-| AI401 | Kecerdasan Buatan | – | – | – | 🔒 Segera |
 
 ## 📚 Materi
 
@@ -142,6 +142,30 @@ Praktikum memakai simulator jaringan di laptop lab: rangkai kabel port ke port, 
 
 </details>
 
+<details>
+<summary><b>🤖 AI401 · Kecerdasan Buatan</b> (lab AI, AI Workbench)</summary>
+
+<br>
+
+| No | Materi | No | Praktikum | Syarat |
+|:-:|---|:-:|---|---|
+| 1 | Pengantar AI & Agen Cerdas | P1 | Pencarian Buta: BFS, DFS, UCS | Materi 2 |
+| 2 | Pencarian Tanpa Informasi | P2 | Pencarian Heuristik: Greedy & A* | Materi 3 |
+| 3 | Pencarian Heuristik: Greedy & A* | P3 | Minimax & Alpha-Beta Pruning | Materi 4 |
+| 4 | Pencarian Adversarial: Minimax | P4 | CSP: Jadwal Pemeliharaan Gardu | Materi 5 |
+| 5 | Constraint Satisfaction Problem | P5 | Sistem Pakar Diagnosis Trafo | Materi 6 |
+| 6 | Logika & Sistem Pakar | P6 | Klasifikasi Gangguan Inverter (k-NN) | Materi 7 |
+| 7 | Machine Learning & Klasifikasi | P7 | Regresi Prakiraan Beban Listrik | Materi 8 |
+| 8 | Regresi & Prakiraan Beban | P8 | Q-learning Robot Inspeksi Gardu | Materi 10 |
+| 9 | Jaringan Saraf & Diagnosis Sinyal | | | |
+| 10 | Reinforcement Learning & AI untuk Energi | | | |
+
+Praktikum memakai **AI Workbench** di laptop lab AI (7 alat interaktif). Semua algoritma berjalan di browser.
+
+📂 [Baca materi lengkap](materi/kecerdasan-buatan/README.md) · ▶ [Buka kelas](https://arisa-maker.github.io/arisa-lab/#kelas-kecerdasan-buatan)
+
+</details>
+
 Daftar semua mata kuliah: [`materi/`](materi/README.md)
 
 ## 🗂️ Struktur Repositori
@@ -162,6 +186,7 @@ arisa-lab/
 │   ├── gestures.js            #   Zoom & putar dengan mouse/touchpad
 │   ├── hardware.js, rackview.js   # Perangkat rak & port
 │   ├── netsim.js, ios.js, netconsole.js, netlab3d.js  # Lab & simulator Jaringan Komputer
+│   ├── aisim.js, aiconsole.js, ailab3d.js  # Lab & AI Workbench Kecerdasan Buatan
 │   ├── cloudsim.js, console.js    # Konsol cloud simulasi untuk praktikum
 │   └── board.js, presence.js, voice.js
 ├── vendor/                    # Three.js & Trystero (sudah disertakan)
