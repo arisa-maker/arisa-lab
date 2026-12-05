@@ -9,6 +9,6 @@ Setiap mata kuliah adalah satu **divisi** di gedung virtual lab. Halaman di fold
 | IF101 | **Dasar Pemrograman** | Ruang Kelas | 5 | 0 | [📂 dasar-pemrograman](dasar-pemrograman/README.md) |
 | JK302 | **Jaringan Komputer** | Lab Jaringan | 9 | 9 | [📂 jaringan-komputer](jaringan-komputer/README.md) |
 | AI401 | **Kecerdasan Buatan** | Lab AI | 10 | 8 | [📂 kecerdasan-buatan](kecerdasan-buatan/README.md) |
-| SD201 | Struktur Data | – | – | – | 🔒 segera dibuka |
+| SD201 | **Struktur Data & Algoritma** | Lab Struktur Data | 10 | 9 | [📂 struktur-data](struktur-data/README.md) |
 | BD202 | Basis Data | – | – | – | 🔒 segera dibuka |
 | PW301 | Pemrograman Web | – | – | – | 🔒 segera dibuka |

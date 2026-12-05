@@ -31,6 +31,9 @@ Panduan ini untuk siapa pun yang mengubah virtual lab: menambah mata kuliah (div
 | `js/ailab3d.js` | Perlengkapan 3D lab AI (rak klaster GPU, robot inspeksi, meja praktik) untuk `room: "ailab"` |
 | `js/aisim.js` | Mesin simulasi praktikum Kecerdasan Buatan (pencarian, CSP, ML, RL) |
 | `js/aiconsole.js` | Tampilan AI Workbench di laptop lab AI |
+| `js/dsalab3d.js` | Perlengkapan 3D lab Struktur Data (patung pohon biner, menara stack) untuk `room: "dsalab"` |
+| `js/dsasim.js` | Mesin struktur data & algoritma dengan jejak langkah untuk visualisasi |
+| `js/dsaconsole.js` | Tampilan DSA Workbench di laptop lab (8 alat visual + kode C) |
 | `js/exitdoor.js` | Pintu keluar 3D di dalam ruangan, kembali ke lorong |
 | `js/characters.js` | Karakter 3D guru dan mahasiswa (dibuat dari bentuk dasar, tanpa file model) |
 | `js/board.js` | Papan tulis di dalam ruang 3D |
@@ -56,7 +59,7 @@ Panduan ini untuk siapa pun yang mengubah virtual lab: menambah mata kuliah (div
    | `id` | ✔ | Huruf kecil dan tanda hubung, dipakai di alamat `#kelas-<id>` |
    | `title`, `code` | ✔ | Nama dan kode mata kuliah |
    | `teacher`, `color`, `description` | ✔ | Pengajar, warna pintu, deskripsi singkat |
-   | `room` |  | Ruang 3D: `"classroom"` (bawaan), `"datacenter"`, `"netlab"`, `"ailab"`, atau ruang baru |
+   | `room` |  | Ruang 3D: `"classroom"` (bawaan), `"datacenter"`, `"netlab"`, `"ailab"`, `"dsalab"`, atau ruang baru |
    | `modules` | ✔ | Daftar materi: `title`, `say` (diucapkan guru), `body` (HTML), `quiz` (`q`, `options`, `answer`) |
    | `practicums` |  | Daftar praktikum: `title`, `after` (nomor materi syarat), `intro`, `steps` |
 

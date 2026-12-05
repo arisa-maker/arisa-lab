@@ -63,7 +63,7 @@ Di setiap ruangan ada **guru virtual** yang menjelaskan materi dan **mahasiswa v
 
 > 💡 Aktifkan suara guru dengan tombol **🔇 Suara guru**. Bila perangkat belum punya suara Bahasa Indonesia, lab menampilkan petunjuk cara memasangnya.
 
-Tautan langsung: [Beranda](https://arisa-maker.github.io/arisa-lab/#beranda) · [Kelas Cloud Computing](https://arisa-maker.github.io/arisa-lab/#kelas-cloud-computing) · [Praktikum Cloud Computing](https://arisa-maker.github.io/arisa-lab/#praktikum-cloud-computing) · [Kelas Dasar Pemrograman](https://arisa-maker.github.io/arisa-lab/#kelas-dasar-pemrograman) · [Kelas Jaringan Komputer](https://arisa-maker.github.io/arisa-lab/#kelas-jaringan-komputer) · [Kelas Kecerdasan Buatan](https://arisa-maker.github.io/arisa-lab/#kelas-kecerdasan-buatan)
+Tautan langsung: [Beranda](https://arisa-maker.github.io/arisa-lab/#beranda) · [Kelas Cloud Computing](https://arisa-maker.github.io/arisa-lab/#kelas-cloud-computing) · [Praktikum Cloud Computing](https://arisa-maker.github.io/arisa-lab/#praktikum-cloud-computing) · [Kelas Dasar Pemrograman](https://arisa-maker.github.io/arisa-lab/#kelas-dasar-pemrograman) · [Kelas Struktur Data & Algoritma](https://arisa-maker.github.io/arisa-lab/#kelas-struktur-data) · [Kelas Jaringan Komputer](https://arisa-maker.github.io/arisa-lab/#kelas-jaringan-komputer) · [Kelas Kecerdasan Buatan](https://arisa-maker.github.io/arisa-lab/#kelas-kecerdasan-buatan)
 
 ## 🏬 Divisi & Mata Kuliah
 
@@ -71,9 +71,9 @@ Tautan langsung: [Beranda](https://arisa-maker.github.io/arisa-lab/#beranda) · 
 |---|---|---|:-:|:-:|---|
 | CC301 | **Cloud Computing** | Data center | 10 | 8 | ✅ Dibuka |
 | IF101 | **Dasar Pemrograman** | Ruang kelas | 5 | – | ✅ Dibuka |
+| SD201 | **Struktur Data & Algoritma** | Lab struktur data | 10 | 9 | ✅ Dibuka |
 | JK302 | **Jaringan Komputer** | Lab jaringan | 9 | 9 | ✅ Dibuka |
 | AI401 | **Kecerdasan Buatan** | Lab AI | 10 | 8 | ✅ Dibuka |
-| SD201 | Struktur Data | – | – | – | 🔒 Segera |
 | BD202 | Basis Data | – | – | – | 🔒 Segera |
 | PW301 | Pemrograman Web | – | – | – | 🔒 Segera |
 
@@ -117,6 +117,30 @@ Materi di bawah adalah salinan baca-saja dari isi lab, supaya bisa dilihat langs
 | 5 | Fungsi |
 
 📂 [Baca materi lengkap](materi/dasar-pemrograman/README.md) · ▶ [Buka kelas](https://arisa-maker.github.io/arisa-lab/#kelas-dasar-pemrograman)
+
+</details>
+
+<details>
+<summary><b>🌳 SD201 · Struktur Data & Algoritma</b> (lab struktur data, DSA Workbench)</summary>
+
+<br>
+
+| No | Materi | No | Praktikum | Syarat |
+|:-:|---|:-:|---|---|
+| 1 | Pengantar Struktur Data & Kompleksitas | | | |
+| 2 | Array & Pencarian | P1 | Linear Search vs Binary Search | Materi 2 |
+| 3 | Sorting Dasar | P2 | Sorting Dasar: Bubble, Selection, Insertion | Materi 3 |
+| 4 | Sorting Efisien: Merge Sort & Quick Sort | P3 | Merge Sort & Quick Sort | Materi 4 |
+| 5 | Stack | P4 | Stack: Push, Pop, dan Notasi Postfix | Materi 5 |
+| 6 | Queue | P5 | Queue Linear & Circular Queue | Materi 6 |
+| 7 | Linked List | P6 | Singly Linked List | Materi 7 |
+| 8 | Tree & Binary Search Tree | P7 | Binary Search Tree & Traversal | Materi 8 |
+| 9 | Hashing | P8 | Hash Table: Linear Probing & Chaining | Materi 9 |
+| 10 | Graf | P9 | Graf: BFS, DFS, dan Dijkstra | Materi 10 |
+
+Praktikum memakai **DSA Workbench** di laptop lab (8 alat visual langkah demi langkah, dengan contoh kode C).
+
+📂 [Baca materi lengkap](materi/struktur-data/README.md) · ▶ [Buka kelas](https://arisa-maker.github.io/arisa-lab/#kelas-struktur-data)
 
 </details>
 
@@ -188,6 +212,7 @@ arisa-lab/
 │   ├── hardware.js, rackview.js   # Perangkat rak & port
 │   ├── netsim.js, ios.js, iosgrammar.js, netconsole.js, netlab3d.js, nethw.js  # Lab & simulator Jaringan Komputer
 │   ├── aisim.js, aiconsole.js, ailab3d.js  # Lab & AI Workbench Kecerdasan Buatan
+│   ├── dsasim.js, dsaconsole.js, dsalab3d.js  # Lab & DSA Workbench Struktur Data
 │   ├── cloudsim.js, console.js    # Konsol cloud simulasi untuk praktikum
 │   └── board.js, presence.js, voice.js
 ├── vendor/                    # Three.js & Trystero (sudah disertakan)
@@ -238,6 +263,7 @@ Langkah sekali saja untuk menyalakannya:
 ## 📎 Sumber & Atribusi
 
 - Kerangka topik Cloud Computing diadaptasi dari [Amey-Thakur/AWS-CERTIFIED-CLOUD-PRACTITIONER-CLF-C01](https://github.com/Amey-Thakur/AWS-CERTIFIED-CLOUD-PRACTITIONER-CLF-C01) (CC BY 4.0) dan ditulis ulang dalam Bahasa Indonesia. Slide AWS Academy, buku, dan kumpulan soal ujian dari repositori itu tidak disalin.
+- Materi Struktur Data & Algoritma ditulis ulang dengan acuan [Algorithm-archive/Learn-Data_Structure-Algorithm-by-C](https://github.com/Algorithm-archive/Learn-Data_Structure-Algorithm-by-C), [bhimrazy/DSA-LABS](https://github.com/bhimrazy/DSA-LABS), [thoward27 Algorithms](https://thoward27.github.io/algorithms/), [IT20708276/Data_Structures_and_Algorithms](https://github.com/IT20708276/Data_Structures_and_Algorithms), lab manual DSL (Anand Gharu), dan [Rutgers CS112](https://ds.cs.rutgers.edu/). Isinya tidak disalin.
 - Konsol cloud di lab adalah **simulasi untuk belajar**, bukan konsol AWS asli. Tidak ada sumber daya cloud sungguhan yang dibuat.
 - Pustaka: [Three.js](https://threejs.org/) (MIT) untuk grafis 3D, [Trystero](https://github.com/dmotz/trystero) (MIT) untuk fitur kenalan P2P.
 - Nama merek perangkat (Arista, Cisco, Juniper, Palo Alto, Dell, HPE, Supermicro, Vertiv) dipakai hanya sebagai contoh edukatif.

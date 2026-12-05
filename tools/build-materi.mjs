@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const { COURSES } = await import(join(root, "js/courses.js"));
 
-const ROOM = { datacenter: "Ruang Data Center", classroom: "Ruang Kelas", netlab: "Lab Jaringan", ailab: "Lab AI" };
+const ROOM = { datacenter: "Ruang Data Center", classroom: "Ruang Kelas", netlab: "Lab Jaringan", ailab: "Lab AI", dsalab: "Lab Struktur Data" };
 const LABEL = "abcdefghijklmnopqrstuvwxyz";
 
 // HTML di courses.js diberi indentasi; markdown akan menganggapnya blok kode,
