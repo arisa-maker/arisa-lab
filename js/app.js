@@ -437,6 +437,8 @@ function syncViewButtons() {
     v === "board" ? (dc ? "👀 Lihat seluruh ruangan" : "👀 Lihat seluruh kelas") : dc ? "📺 Fokus ke layar" : "📋 Fokus ke papan tulis";
   const cb = $("#cool-btn");
   cb.hidden = !dc;
+  $("#hot-btn").hidden = !dc;
+  $("#hot-btn").classList.toggle("on", v === "hotaisle");
   $("#orbit-btn").hidden = !dc;
   $("#orbit-btn").classList.toggle("on", v === "orbit");
   $("#orbit-pad").hidden = !dc || v !== "orbit";
@@ -852,6 +854,11 @@ for (const b of document.querySelectorAll("#orbit-pad button")) {
   for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(ev, () => room?.spin?.(0));
   b.addEventListener("contextmenu", (e) => e.preventDefault());
 }
+$("#hot-btn").addEventListener("click", () => {
+  clearTimeout(introTimer);
+  room.setView(room.getView() === "hotaisle" ? "board" : "hotaisle");
+  syncViewButtons();
+});
 $("#cool-btn").addEventListener("click", () => {
   room.setView(room.getView() === "cooling" ? "board" : "cooling");
   syncViewButtons();
