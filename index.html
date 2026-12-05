@@ -50,7 +50,7 @@
 
   <main id="lab" hidden>
     <div class="lab-head">
-      <a href="#beranda" class="back">← Kembali ke kantor</a>
+      <a href="#beranda" class="back">🚪 Keluar ke lorong</a>
       <h1 id="lab-title"></h1>
       <nav id="session-tabs" class="session-tabs" hidden>
         <a id="tab-materi" href="#">📘 Materi</a>
@@ -90,6 +90,8 @@
           <button id="rack-btn" class="pill accent" hidden>🗄️ Lihat rak yang dibahas</button>
           <button id="view-toggle" class="pill">👀 Lihat seluruh kelas</button>
           <button id="cool-btn" class="pill" hidden>❄️ Ruang pendingin</button>
+          <button id="orbit-btn" class="pill" hidden>🔄 Putar 360°</button>
+          <button id="sit-btn" class="pill" hidden>🪑 Kembali duduk</button>
         </div>
         <div id="rack-card" class="rack-card" hidden>
           <small id="rack-id"></small>
@@ -103,6 +105,17 @@
           </div>
         </div>
         <div id="bubble" class="bubble" hidden></div>
+        <div id="lab-pad" class="pad lab-pad" aria-label="Gerakkan karakter">
+          <button data-k="left" aria-label="Putar ke kiri">⟲</button>
+          <button data-k="up" aria-label="Maju">▲</button>
+          <button data-k="right" aria-label="Putar ke kanan">⟳</button>
+          <button data-k="down" aria-label="Mundur" class="down">▼</button>
+        </div>
+        <div id="orbit-pad" class="orbit-pad" hidden aria-label="Putar pandangan">
+          <button data-spin="1" aria-label="Putar ke kiri">⟲</button>
+          <span>Tahan tombol atau seret layar</span>
+          <button data-spin="-1" aria-label="Putar ke kanan">⟳</button>
+        </div>
       </section>
       <article id="panel" class="panel card">
         <small id="module-num" class="eyebrow"></small>

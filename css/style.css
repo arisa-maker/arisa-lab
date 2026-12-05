@@ -133,6 +133,10 @@ a { color: var(--accent); }
   background: white; border-radius: 14px; padding: 12px 16px; box-shadow: 0 6px 20px rgba(0,0,0,.12);
   font-size: .95rem; border-left: 4px solid var(--accent);
 }
+.orbit-pad { position: absolute; right: 16px; bottom: 16px; z-index: 2; display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,.94); border-radius: 99px; padding: 4px 6px; box-shadow: 0 6px 18px rgba(20,30,60,.18); font-size: .8rem; color: var(--muted); white-space: nowrap; }
+.orbit-pad button { border: 0; width: 40px; height: 40px; border-radius: 50%; background: var(--accent, #0e7490); color: #fff; font-size: 1.25rem; touch-action: none; user-select: none; }
+.orbit-pad span { padding: 0 2px; }
+@media (max-width: 720px) { .orbit-pad span { display: none; } .orbit-pad { right: 10px; bottom: 10px; } }
 .bubble::before { content: "👩‍🏫 Guru: "; font-weight: 700; }
 .bubble.fade { opacity: 0; pointer-events: none; }
 .stage-tools { position: absolute; top: 12px; right: 12px; left: 12px; display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; pointer-events: none; }
@@ -455,3 +459,9 @@ html, body, dialog { color-scheme: light !important; }
 input, select, textarea { color: #0f172a !important; -webkit-text-fill-color: #0f172a; caret-color: #0f172a; background-color: #fff; }
 input::placeholder, textarea::placeholder { color: #94a3b8 !important; -webkit-text-fill-color: #94a3b8; opacity: 1; }
 .cx-term input { color: #e2e8f0 !important; -webkit-text-fill-color: #e2e8f0; caret-color: #e2e8f0; background-color: transparent; }
+
+/* Tombol gerak avatar di dalam kelas */
+.lab-pad { right: 12px; bottom: 12px; z-index: 2; grid-template-columns: repeat(3, 40px); grid-template-rows: 40px 40px; gap: 4px; }
+.lab-pad button { font-size: 1.05rem; }
+@media (max-width: 720px) { .lab-pad { bottom: auto; top: 52%; transform: translateY(-50%); right: 8px; grid-template-columns: repeat(3, 36px); grid-template-rows: 36px 36px; } }
+@media (min-width: 721px) { .bubble { right: 160px; } }

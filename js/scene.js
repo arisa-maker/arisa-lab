@@ -3,8 +3,10 @@
 import * as THREE from "../vendor/three.module.min.js";
 import { mat, makeCharacter, makeNameTag, lookFromId, SKIN, SHIRT, HAIR, HIJAB } from "./characters.js";
 import { BOARD_W, BOARD_H, parseBlocks, layoutBoard, drawBoard } from "./board.js";
+import { makeExitDoor } from "./exitdoor.js";
+import { createWalker } from "./walker.js";
 
-export function createClassroom(container) {
+export function createClassroom(container, { onExit, onViewChange } = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
@@ -71,6 +73,12 @@ export function createClassroom(container) {
   tDesk.castShadow = tDesk.receiveShadow = true;
   scene.add(tDesk);
 
+  // Pintu keluar ke lorong (dinding kiri, bagian belakang kelas)
+  const exitDoor = makeExitDoor();
+  exitDoor.group.position.set(-6.99, 0, 4.6);
+  exitDoor.group.rotation.y = Math.PI / 2;
+  scene.add(exitDoor.group);
+
   // Guru
   const teacher = makeCharacter({ skin: SKIN[0], shirt: 0x2f6fde, hair: 0x3a3f58, pants: 0x222831, hijab: true, scale: 1.08 });
   teacher.position.set(-4.6, 0, -3.0);
@@ -106,11 +114,25 @@ export function createClassroom(container) {
       });
       npc.position.set(x, -0.12, z + 0.55);
       npc.rotation.y = Math.PI;
+      // Kursi kosong: mahasiswa contoh disembunyikan, yang tampil hanya orang yang login
+      npc.visible = false;
       scene.add(npc);
       seats.push({ pos: new THREE.Vector3(x, -0.12, z + 0.55), npc, person: null });
       k++;
     }
   }
+  // Avatar sendiri bisa berjalan di dalam kelas
+  const walker = createWalker({
+    bounds: { x0: -6.6, x1: 6.6, z0: -3.55, z1: 6.6 },
+    obstacles: [
+      ...seats.map((st) => ({ x0: st.pos.x - 0.62, x1: st.pos.x + 0.62, z0: st.pos.z - 0.92, z1: st.pos.z - 0.2 })),
+      { x0: 4.0, x1: 5.8, z0: -2.9, z1: -1.9 },
+      { x0: -5.0, x1: -4.2, z0: -3.4, z1: -2.6 },
+    ],
+    door: { pos: new THREE.Vector3(-6.99, 0, 4.6), normal: new THREE.Vector3(1, 0, 0) },
+    onExit: () => onExit?.(),
+  });
+
   // Urutan kursi untuk pengguna sungguhan: baris belakang dulu (dekat kamera).
   const SEAT_ORDER = [5, 6, 4, 7, 1, 2, 0, 3];
   const people = new Map(); // id -> {char, tag, seat, name, waveUntil, sayTimer}
@@ -125,10 +147,45 @@ export function createClassroom(container) {
   // Interaksi kamera
   let yaw = 0, pitch = 0, tYaw = 0, tPitch = 0, drag = null;
   const el = renderer.domElement;
-  el.addEventListener("pointerdown", (e) => (drag = { x: e.clientX, y: e.clientY, yaw: tYaw, pitch: tPitch }));
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  function pickAt(e) {
+    const r = el.getBoundingClientRect();
+    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    const hit = ray.intersectObjects([...exitDoor.hits, floor], false)[0];
+    if (!hit) return null;
+    return hit.object.userData.exit ? { exit: true } : { floor: hit.point };
+  }
+  function pickExit(e) { return !!pickAt(e)?.exit; }
+  function goWalk() {
+    if (view !== "walk") { view = "walk"; tYaw = tPitch = 0; onViewChange?.(); }
+  }
+  el.addEventListener("pointerdown", (e) => (drag = { x: e.clientX, y: e.clientY, yaw: tYaw, pitch: tPitch, moved: false }));
+  el.addEventListener("pointerup", (e) => {
+    if (!drag || drag.moved) return;
+    const h = pickAt(e);
+    if (h?.exit) {
+      if (walker.canWalk) { walker.walkToDoor(); goWalk(); } else onExit?.();
+    } else if (h?.floor && walker.canWalk) { walker.walkTo(h.floor); goWalk(); }
+  });
+  const isShown = () => running && container.offsetParent !== null;
+  window.addEventListener("keydown", (e) => {
+    if (!isShown()) return;
+    if (walker.key(e, true, true)) { e.preventDefault(); goWalk(); }
+  });
+  window.addEventListener("keyup", (e) => walker.key(e, false));
   window.addEventListener("pointerup", () => (drag = null));
   window.addEventListener("pointermove", (e) => {
-    if (!drag) return;
+    if (!running) return;
+    if (!drag) {
+      if (e.target === el) {
+        const over = pickExit(e);
+        exitDoor.setHover(over);
+        el.style.cursor = over ? "pointer" : "grab";
+      }
+      return;
+    }
+    if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 6) drag.moved = true;
     tYaw = THREE.MathUtils.clamp(drag.yaw - (e.clientX - drag.x) * 0.004, -0.7, 0.7);
     tPitch = THREE.MathUtils.clamp(drag.pitch + (e.clientY - drag.y) * 0.003, -0.25, 0.35);
   });
@@ -153,12 +210,16 @@ export function createClassroom(container) {
   function tick() {
     requestAnimationFrame(tick);
     if (!running) return;
-    const t = clock.getElapsedTime();
+    const dt = Math.min(clock.getDelta(), 0.05);
+    const t = clock.elapsedTime;
     const now = performance.now();
 
     yaw += (tYaw - yaw) * 0.08;
     pitch += (tPitch - pitch) * 0.08;
-    if (view === "board") {
+    const selfWalking = walker.update(dt, t);
+    if (view === "walk" && selfWalking) {
+      walker.camera(camTarget, lookTarget);
+    } else if (view === "board") {
       // Jarak kamera agar seluruh papan terlihat
       const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
       const dist = Math.max(((BH + 0.5) / 2) / tanV, ((BW + 0.5) / 2) / (tanV * camera.aspect));
@@ -173,6 +234,7 @@ export function createClassroom(container) {
     camera.position.lerp(camTarget, 0.1);
     curLook.lerp(lookTarget, 0.1);
     camera.lookAt(curLook);
+    exitDoor.update(t);
 
     const tu = teacher.userData;
     const talking = now < talkingUntil;
@@ -188,6 +250,7 @@ export function createClassroom(container) {
 
     const cheering = now < cheerUntil;
     seats.forEach((seat, i) => {
+      if (seat.person?.free) return;
       const s = seat.person ? seat.person.char : seat.npc;
       const u = s.userData;
       const waving = seat.person && now < seat.person.waveUntil;
@@ -224,6 +287,8 @@ export function createClassroom(container) {
     },
     getBoardImage() { return boardCanvas.toDataURL("image/png"); },
     setView(v) { view = v; tYaw = tPitch = 0; },
+    hold(k, on) { walker.hold(k, on); if (on && walker.canWalk) goWalk(); },
+    sit() { walker.sit(); if (view === "walk") view = "board"; },
     getView() { return view; },
     talk(ms) { talkingUntil = performance.now() + ms; },
     stopTalk() { talkingUntil = 0; },
@@ -239,8 +304,9 @@ export function createClassroom(container) {
       for (const [id, p] of people) {
         if (!ids.has(id)) {
           scene.remove(p.char);
+          if (p.self) walker.attach(null);
           p.seat.person = null;
-          p.seat.npc.visible = true;
+          p.seat.npc.visible = false;
           people.delete(id);
         }
       }
@@ -257,6 +323,7 @@ export function createClassroom(container) {
           p = { char, seat, name: "", self: !!info.self, waveUntil: 0, sayTimer: 0 };
           seat.person = p;
           people.set(info.id, p);
+          if (p.self) walker.attach(p);
         }
         if (p.name !== info.name) {
           p.name = info.name;

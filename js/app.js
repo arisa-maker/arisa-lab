@@ -402,6 +402,9 @@ function onUserChanged() {
   if (building && !$("#home").hidden) building.setName(u?.name || "", lookId);
 }
 
+// Pintu keluar 3D: kembali ke lorong, berdiri di depan pintu divisi ini
+function exitToCorridor() { location.hash = "beranda"; }
+
 // ---------- Ruang 3D per jenis (kelas biasa / data center) ----------
 const rooms = {};
 function getRoom(kind) {
@@ -410,7 +413,7 @@ function getRoom(kind) {
     const layer = document.createElement("div");
     layer.className = "stage-layer";
     $("#stage").appendChild(layer);
-    const api = kind === "datacenter" ? createDataCenter(layer, { onRackClick: (r) => labApi?.rackClicked(r), onLaptopClick: () => labApi?.laptopClicked() }) : createClassroom(layer);
+    const api = kind === "datacenter" ? createDataCenter(layer, { onRackClick: (r) => labApi?.rackClicked(r), onLaptopClick: () => labApi?.laptopClicked(), onExit: exitToCorridor, onViewChange: syncViewButtons }) : createClassroom(layer, { onExit: exitToCorridor, onViewChange: syncViewButtons });
     rooms[kind] = { layer, api };
   }
   return rooms[kind].api;
@@ -422,7 +425,7 @@ function setupRoomTexts(course) {
     ? "Baca materinya di layar depan ruang data center. Klik rak untuk melihat isinya, lalu jawab pertanyaan berikut."
     : "Baca materinya di papan tulis, lalu jawab pertanyaan berikut.";
   $("#board-zoom-btn").textContent = dc ? "🔍 Perbesar layar" : "🔍 Perbesar papan";
-  $(".back").textContent = "← Kembali ke kantor";
+  $(".back").textContent = "🚪 Keluar ke lorong";
   syncViewButtons();
 }
 
@@ -434,6 +437,11 @@ function syncViewButtons() {
     v === "board" ? (dc ? "👀 Lihat seluruh ruangan" : "👀 Lihat seluruh kelas") : dc ? "📺 Fokus ke layar" : "📋 Fokus ke papan tulis";
   const cb = $("#cool-btn");
   cb.hidden = !dc;
+  $("#orbit-btn").hidden = !dc;
+  $("#orbit-btn").classList.toggle("on", v === "orbit");
+  $("#orbit-pad").hidden = !dc || v !== "orbit";
+  $("#lab-pad").hidden = v === "orbit";
+  $("#sit-btn").hidden = v !== "walk";
   cb.classList.toggle("on", v === "cooling");
   const rb = $("#rack-btn");
   if (labMode === "practice") {
@@ -826,6 +834,24 @@ $("#view-toggle").addEventListener("click", () => {
   room.setView(room.getView() === "board" ? "class" : "board");
   syncViewButtons();
 });
+$("#orbit-btn").addEventListener("click", () => {
+  room.setView(room.getView() === "orbit" ? "board" : "orbit");
+  syncViewButtons();
+});
+// Tombol gerak avatar di dalam kelas (layar sentuh)
+for (const b of document.querySelectorAll("#lab-pad button")) {
+  const k = b.dataset.k;
+  b.addEventListener("pointerdown", (e) => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); clearTimeout(introTimer); room?.hold?.(k, true); });
+  for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(ev, () => room?.hold?.(k, false));
+  b.addEventListener("contextmenu", (e) => e.preventDefault());
+}
+$("#sit-btn").addEventListener("click", () => { room.sit(); syncViewButtons(); });
+for (const b of document.querySelectorAll("#orbit-pad button")) {
+  const d = Number(b.dataset.spin);
+  b.addEventListener("pointerdown", (e) => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); room?.spin?.(d); });
+  for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(ev, () => room?.spin?.(0));
+  b.addEventListener("contextmenu", (e) => e.preventDefault());
+}
 $("#cool-btn").addEventListener("click", () => {
   room.setView(room.getView() === "cooling" ? "board" : "cooling");
   syncViewButtons();
