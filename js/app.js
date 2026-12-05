@@ -11,6 +11,8 @@ import { createNet } from "./netsim.js";
 import { createNetConsole } from "./netconsole.js";
 import { createAi } from "./aisim.js";
 import { createAiConsole } from "./aiconsole.js";
+import { createDsa } from "./dsasim.js";
+import { createDsaConsole } from "./dsaconsole.js";
 import { createRackView } from "./rackview.js";
 import { rackSummary } from "./hardware.js";
 
@@ -452,14 +454,14 @@ function syncViewButtons() {
   $("#sit-btn").hidden = v !== "walk";
   cb.classList.toggle("on", v === "cooling");
   const rb = $("#rack-btn");
-  const nl = room.kind === "netlab" || room.kind === "ailab";
+  const nl = room.kind === "netlab" || room.kind === "ailab" || room.kind === "dsalab";
   if (labMode === "practice") {
     rb.hidden = !dc && !nl;
     rb.textContent = nl ? "💻 Lihat meja praktik" : "💻 Lihat laptop di rak";
     rb.classList.toggle("on", v === "laptop");
     return;
   }
-  rb.textContent = room.kind === "ailab" ? "🗄️ Lihat klaster GPU" : nl ? "🗄️ Lihat rak jaringan" : "🗄️ Lihat rak yang dibahas";
+  rb.textContent = room.kind === "ailab" ? "🗄️ Lihat klaster GPU" : room.kind === "dsalab" ? "🌳 Lihat pohon & stack" : nl ? "🗄️ Lihat rak jaringan" : "🗄️ Lihat rak yang dibahas";
   rb.hidden = !(dc || nl) || !room.hasFocusRacks();
   rb.classList.toggle("on", v === "rack");
 }
@@ -470,6 +472,22 @@ let practiceCtx = null; // diisi saat sesi praktikum aktif
 const clouds = {};
 function getCloud(course) {
   if (clouds[course.id]) return clouds[course.id];
+  if (course.room === "dsalab") {
+    // DSA Workbench untuk lab Struktur Data & Algoritma
+    const dsa = createDsa(`vl-dsa-${course.id}`);
+    const dlg = $("#dsaconsole");
+    const con = createDsaConsole(dlg, dsa, {
+      getSteps: () => practiceCtx?.stepsInfo(),
+      onClose: () => { con.close(); room?.setView("laptop"); syncViewButtons(); },
+    });
+    dsa.subscribe((state) => {
+      if (!practiceCtx || practiceCtx.course !== course) return;
+      room.setPractice?.(state);
+      practiceCtx.update();
+    });
+    clouds[course.id] = { cloud: dsa, con };
+    return clouds[course.id];
+  }
   if (course.room === "ailab") {
     // AI Workbench untuk lab Kecerdasan Buatan
     const aiSim = createAi(`vl-ai-${course.id}`);
@@ -784,7 +802,7 @@ function startPractice(course, materiDone) {
     if (complete) {
       if (pcur + 1 < P.length) {
         fb.innerHTML = `🎉 Praktikum selesai! <button class="next">Lanjut ke praktikum ${pcur + 2} →</button>`;
-        fb.querySelector(".next").onclick = () => { $("#console").close(); for (const d of ["#netconsole", "#aiconsole"]) if ($(d).open) $(d).close(); pcur++; show(); };
+        fb.querySelector(".next").onclick = () => { $("#console").close(); for (const d of ["#netconsole", "#aiconsole", "#dsaconsole"]) if ($(d).open) $(d).close(); pcur++; show(); };
       } else fb.textContent = "🎓 Semua praktikum selesai. Luar biasa!";
     }
   }
@@ -914,7 +932,7 @@ $("#rack-close").addEventListener("click", () => ($("#rack-card").hidden = true)
 function route() {
   window.speechSynthesis?.cancel();
   if ($("#console").open) $("#console").close();
-  for (const d of ["#netconsole", "#aiconsole"]) if ($(d).open) $(d).close();
+  for (const d of ["#netconsole", "#aiconsole", "#dsaconsole"]) if ($(d).open) $(d).close();
   const m = location.hash.match(/^#(kelas|praktikum)-([\w-]+)/);
   if (m && !getUser()) {
     toast("Check-in dulu di resepsionis lobi, lalu lewati gerbang ke divisinya.");
