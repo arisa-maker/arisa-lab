@@ -1,65 +1,251 @@
-# Virtual Lab
+<div align="center">
 
-Prototipe virtual lab mata kuliah: kelas 3D dengan guru dan mahasiswa virtual,
-materi terbuka bertahap (satu per satu), dan identitas minimal (Google atau nama + email).
+# 🏢 Arisa Lab · Virtual Lab 3D
 
-Situs statis murni (HTML, CSS, JavaScript + Three.js yang sudah disertakan di `vendor/`),
-tanpa proses build, sehingga bisa langsung di-deploy ke GitHub Pages.
+**Laboratorium virtual untuk mata kuliah yang diampu Bu Arisa.**
+Masuk ke gedung 3D, pilih divisi mata kuliah, lalu belajar bersama guru dan mahasiswa virtual.
+Materi terbuka bertahap, dan praktikum dikerjakan langsung di dalam ruangannya.
 
-## Cara kerja
+[![Buka Virtual Lab](https://img.shields.io/badge/▶_Buka-Virtual_Lab-0891b2?style=for-the-badge)](https://arisa-maker.github.io/arisa-lab/)
 
-- Pengunjung memilih kelas dan langsung bisa membuka **materi 1** tanpa identitas.
-- Setiap materi diakhiri satu pertanyaan dari "teman sekelas". Materi berikutnya terbuka setelah dijawab benar.
-- Untuk membuka materi ke-2 dan seterusnya, pengunjung mengisi **nama + email** atau **masuk dengan Google** (sekali saja, tanpa absensi).
-- Guru virtual "berbicara" lewat balon teks; suara bisa diaktifkan (`js/voice.js`). Suara selalu memakai suara Bahasa Indonesia di perangkat pengunjung (Google, Microsoft Gadis/Ardi, atau Damayanti); bila tidak ada, guru hanya tampil sebagai teks dan pengunjung diberi petunjuk memasangnya. Lafal singkatan (VM, CPU, API, dll.) diatur di `LAFAL`.
-- Progres dan identitas disimpan di browser pengunjung (localStorage).
+![Situs statis](https://img.shields.io/badge/situs-statis-2f6fde)
+![Three.js](https://img.shields.io/badge/Three.js-0.160-black?logo=three.js)
+![Tanpa build](https://img.shields.io/badge/tanpa-build-success)
+![Bahasa](https://img.shields.io/badge/bahasa-Indonesia-red)
+[![Deploy](https://github.com/arisa-maker/arisa-lab/actions/workflows/pages.yml/badge.svg)](https://github.com/arisa-maker/arisa-lab/actions/workflows/pages.yml)
 
-## Ruang data center (Cloud Computing)
+</div>
 
-Mata kuliah dengan `room: "datacenter"` di `js/courses.js` memakai ruang data center 3D (`js/datacenter.js`):
+---
 
-- **Rak compute** (biru), **rak storage** (hijau), **rak jaringan inti** (oranye: spine + router/firewall border),
-  **rak controller** (ungu: control plane, mis. OpenStack/Kubernetes), dan **pendingin CRAC**.
-- Setiap rak punya switch Top-of-Rack di atasnya; bola cahaya di rak kabel menggambarkan lalu lintas data
-  (biru = data ke spine, ungu = perintah dari controller, kuning = alur membuat VM).
-- Kolom `rack` pada tiap materi menentukan rak yang disorot dan dibuka. Rak materi yang belum terbuka tampil gelap dan terkunci.
-- Klik rak untuk melihat penjelasannya (teks diatur di `racks` pada data mata kuliah).
-- **Perangkat & port** (`js/hardware.js`, tampilan `js/rackview.js`): setiap rak berisi perangkat bermerek nyata
-  (Arista 7050SX3 leaf, Cisco Nexus 9336C-FX2 spine, Juniper MX204, Palo Alto PA-5220, Dell PowerEdge R750,
-  HPE ProLiant DL380, Supermicro SuperStorage, Vertiv Liebert) lengkap dengan posisi U dan port (RJ45, SFP+, SFP28,
-  QSFP28). Daftar port disederhanakan untuk belajar. Di sesi Praktikum kabel bisa dicabut/dipasang; konektor harus
-  cocok, dan dampaknya dihitung: rak tanpa uplink terputus dari spine (EC2 tidak memakai host-nya), kuorum
-  controller (min. 2 dari 3), replikasi S3 (min. 2 rak storage), dan jalur internet ODF → router → firewall → spine.
+## 📑 Daftar Isi
 
-## Materi & praktikum Cloud Computing (berbasis AWS)
+1. [Tentang Virtual Lab](#-tentang-virtual-lab)
+2. [Fitur Utama](#-fitur-utama)
+3. [Cara Menggunakan](#-cara-menggunakan)
+4. [Divisi & Mata Kuliah](#-divisi--mata-kuliah)
+5. [Materi](#-materi)
+6. [Struktur Repositori](#-struktur-repositori)
+7. [Menjalankan di Komputer Sendiri](#-menjalankan-di-komputer-sendiri)
+8. [Terbit ke GitHub Pages](#-terbit-ke-github-pages)
+9. [Mengubah Isi Lab](#-mengubah-isi-lab)
+10. [Sumber & Atribusi](#-sumber--atribusi)
 
-- **Sesi Materi** (`#kelas-cloud-computing`): 10 materi mengikuti urutan topik AWS Cloud Foundations / AWS Certified
-  Cloud Practitioner (konsep cloud, ekonomi & penagihan, infrastruktur global, keamanan & IAM, VPC, EC2, storage,
-  database, arsitektur, Auto Scaling & monitoring). Teks ditulis ulang dalam Bahasa Indonesia.
-- **Sesi Praktikum** (`#praktikum-cloud-computing`): 8 praktikum dikerjakan lewat **laptop di rak laptop geser pada rak CTRL-01** ruang
-  data center yang membuka *Konsol Cloud Simulasi* (`js/console.js`, logika di `js/cloudsim.js`): menyalakan data
-  center, kabel & port (redundansi uplink, jalur ISP cadangan), IAM, VPC, EC2 + key pair + security group + SSH, Apache + Elastic IP, EBS + S3 website, AMI + Auto Scaling +
-  CloudWatch. Setiap langkah dicek otomatis; praktikum terbuka setelah materi terkait selesai.
-- Rak di ruangan 3D ikut bereaksi: rak mati tampak gelap, pendingin CRAC dan aliran udara mengikuti status, jumlah
-  instans/volume tampil di label rak, dan bola cahaya menunjukkan alur setiap aksi.
-- Ini simulasi untuk belajar, bukan konsol AWS asli; tidak ada sumber daya cloud sungguhan yang dibuat.
-- Kerangka topik diadaptasi dari repositori [Amey-Thakur/AWS-CERTIFIED-CLOUD-PRACTITIONER-CLF-C01](https://github.com/Amey-Thakur/AWS-CERTIFIED-CLOUD-PRACTITIONER-CLF-C01) (CC BY 4.0).
-  Slide AWS Academy, buku, dan kumpulan soal ujian di repositori itu tidak disalin.
+---
 
-## Mengubah isi
+## 🧭 Tentang Virtual Lab
 
-- **Mata kuliah & materi**: `js/courses.js`. Salin satu objek kursus untuk menambah kelas baru.
-- **Pengaturan**: `js/config.js`
-  - `googleClientId`: isi Client ID OAuth Google (tipe *Web application*, tambahkan domain GitHub Pages di *Authorized JavaScript origins*) untuk memunculkan tombol Google.
-  - `askIdentityAfter`: `1` = identitas diminta setelah materi pertama, `0` = sebelum mulai.
+Arisa Lab adalah **virtual lab berbasis web** yang dibuka langsung di browser, tanpa instalasi. Gedung lab dimodelkan seperti **kantor perusahaan IT**: pengunjung datang ke lobi, lalu berjalan di lorong menuju pintu kaca setiap **divisi**. Satu divisi adalah satu mata kuliah, dengan ruangan yang sesuai bidangnya. Mata kuliah Cloud Computing, misalnya, berada di **ruang data center** lengkap dengan rak server, storage, jaringan, dan pendingin.
 
-## Menjalankan lokal
+Di setiap ruangan ada **guru virtual** yang menjelaskan materi dan **mahasiswa virtual** yang ikut bertanya. Pengunjung belajar materi satu per satu, menjawab kuis, lalu mempraktikkannya sendiri di ruangan yang sama.
+
+## ✨ Fitur Utama
+
+| Fitur | Keterangan |
+|---|---|
+| 🏢 **Gedung 3D** | Avatar berjalan (klik lantai, tombol panah, atau WASD) menuju pintu divisi mata kuliah |
+| 🧑‍🏫 **Karakter guru & mahasiswa** | Guru menjelaskan lewat balon teks dan suara Bahasa Indonesia; mahasiswa virtual memberi kuis |
+| 🔓 **Materi bertahap** | Materi berikutnya terbuka setelah kuis materi sebelumnya dijawab benar |
+| 🪪 **Identitas minimal** | Materi pertama bebas; selanjutnya cukup **nama + email** atau **masuk dengan Google**, tanpa absensi |
+| 🖥️ **Ruang data center** | Rak compute, storage, jaringan inti (spine), controller, dan pendingin CRAC dengan aliran udara |
+| 🔌 **Rak & port nyata** | Perangkat bermerek dengan port RJ45/SFP/QSFP; kabel bisa dicabut dan dipasang saat praktikum |
+| 💻 **Praktikum di laptop 3D** | Konsol cloud simulasi (IAM, VPC, EC2, S3, Auto Scaling) yang dicek otomatis langkah demi langkah |
+| 👋 **Kenalan** | Pengunjung di kelas yang sama bisa saling menyapa (P2P, tanpa server; email tidak dibagikan) |
+
+## 🚀 Cara Menggunakan
+
+1. Buka **<https://arisa-maker.github.io/arisa-lab/>** di browser komputer atau ponsel.
+2. Di gedung, gerakkan avatar ke pintu divisi mata kuliah, lalu masuk.
+3. Dengarkan guru dan baca **materi 1**. Jawab kuis dari teman sekelas untuk membuka materi berikutnya.
+4. Sebelum materi ke-2, isi **nama + email** atau **masuk dengan Google** (sekali saja).
+5. Untuk mata kuliah yang punya praktikum, pindah ke tab **Praktikum**, lalu buka **laptop** di dalam ruangan.
+6. Progres tersimpan otomatis di browser Anda, jadi Anda bisa melanjutkan kapan saja dari perangkat yang sama.
+
+> 💡 Aktifkan suara guru dengan tombol **🔇 Suara guru**. Bila perangkat belum punya suara Bahasa Indonesia, lab menampilkan petunjuk cara memasangnya.
+
+Tautan langsung: [Beranda](https://arisa-maker.github.io/arisa-lab/#beranda) · [Kelas Cloud Computing](https://arisa-maker.github.io/arisa-lab/#kelas-cloud-computing) · [Praktikum Cloud Computing](https://arisa-maker.github.io/arisa-lab/#praktikum-cloud-computing) · [Kelas Dasar Pemrograman](https://arisa-maker.github.io/arisa-lab/#kelas-dasar-pemrograman) · [Kelas Jaringan Komputer](https://arisa-maker.github.io/arisa-lab/#kelas-jaringan-komputer) · [Kelas Kecerdasan Buatan](https://arisa-maker.github.io/arisa-lab/#kelas-kecerdasan-buatan)
+
+## 🏬 Divisi & Mata Kuliah
+
+| Kode | Mata Kuliah | Divisi / Ruang 3D | Materi | Praktikum | Status |
+|---|---|---|:-:|:-:|---|
+| CC301 | **Cloud Computing** | Data center | 10 | 8 | ✅ Dibuka |
+| IF101 | **Dasar Pemrograman** | Ruang kelas | 5 | – | ✅ Dibuka |
+| JK302 | **Jaringan Komputer** | Lab jaringan | 9 | 9 | ✅ Dibuka |
+| AI401 | **Kecerdasan Buatan** | Lab AI | 10 | 8 | ✅ Dibuka |
+| SD201 | Struktur Data | – | – | – | 🔒 Segera |
+| BD202 | Basis Data | – | – | – | 🔒 Segera |
+| PW301 | Pemrograman Web | – | – | – | 🔒 Segera |
+
+## 📚 Materi
+
+Materi di bawah adalah salinan baca-saja dari isi lab, supaya bisa dilihat langsung di GitHub. Untuk belajar dengan urutan bertahap, kuis, dan praktikum, buka virtual lab-nya.
+
+<details open>
+<summary><b>☁️ CC301 · Cloud Computing</b> (berbasis AWS, ruang data center)</summary>
+
+<br>
+
+| No | Materi | No | Praktikum | Syarat |
+|:-:|---|:-:|---|---|
+| 1 | Konsep Cloud Computing | P1 | Sisi Penyedia: Menyalakan Data Center | Materi 3 |
+| 2 | Ekonomi Cloud & Penagihan | P2 | Kabel & Port: Redundansi Jaringan Fisik | Materi 3 |
+| 3 | Infrastruktur Global AWS | P3 | IAM: Mengamankan Akun | Materi 4 |
+| 4 | Keamanan Cloud & IAM | P4 | Membangun VPC | Materi 5 |
+| 5 | Jaringan: VPC & Security Group | P5 | Meluncurkan Instans EC2 Linux | Materi 6 |
+| 6 | Compute: Amazon EC2 | P6 | Web Server Apache & Elastic IP | Materi 6 |
+| 7 | Storage: EBS, S3, EFS | P7 | Penyimpanan: EBS & S3 | Materi 7 |
+| 8 | Database di Cloud | P8 | AMI, Auto Scaling & CloudWatch | Materi 10 |
+| 9 | Arsitektur Cloud yang Baik | | | |
+| 10 | Auto Scaling & Monitoring | | | |
+
+📂 [Baca materi lengkap](materi/cloud-computing/README.md) · 🏗️ [Tentang ruang data center](docs/ruang-data-center.md) · ▶ [Buka kelas](https://arisa-maker.github.io/arisa-lab/#kelas-cloud-computing)
+
+</details>
+
+<details>
+<summary><b>💻 IF101 · Dasar Pemrograman</b> (ruang kelas)</summary>
+
+<br>
+
+| No | Materi |
+|:-:|---|
+| 1 | Apa itu Algoritma? |
+| 2 | Variabel dan Tipe Data |
+| 3 | Percabangan (if-else) |
+| 4 | Perulangan (for & while) |
+| 5 | Fungsi |
+
+📂 [Baca materi lengkap](materi/dasar-pemrograman/README.md) · ▶ [Buka kelas](https://arisa-maker.github.io/arisa-lab/#kelas-dasar-pemrograman)
+
+</details>
+
+<details>
+<summary><b>🌐 JK302 · Jaringan Komputer</b> (lab jaringan, simulator router & switch)</summary>
+
+<br>
+
+| No | Materi | No | Praktikum | Syarat |
+|:-:|---|:-:|---|---|
+| 1 | Konsep Jaringan & Model OSI/TCP-IP | P1 | Merangkai LAN Sederhana | Materi 2 |
+| 2 | Media & Kabel Jaringan | P2 | Konfigurasi Dasar Router | Materi 5 |
+| 3 | Ethernet & Cara Kerja Switch | P3 | Remote Akses: Telnet & SSH | Materi 5 |
+| 4 | Alamat IP & Subnetting | P4 | Routing Statis | Materi 6 |
+| 5 | Dasar Cisco IOS | P5 | Routing Dinamis OSPF | Materi 6 |
+| 6 | Routing Statis & Dinamis | P6 | VLAN & Trunk | Materi 7 |
+| 7 | VLAN & Trunking | P7 | Inter-VLAN Routing (Router-on-a-Stick) | Materi 7 |
+| 8 | Layanan Jaringan: DHCP, NAT & ACL | P8 | Layanan Jaringan: DHCP & ACL | Materi 8 |
+| 9 | Jaringan Nirkabel (WiFi) | P9 | Jaringan WiFi dengan Access Point | Materi 9 |
+
+Praktikum memakai simulator jaringan di laptop lab: rangkai kabel port ke port, lalu konfigurasi router/switch lewat CLI ala Cisco IOS dan PC lewat Command Prompt.
+
+📂 [Baca materi lengkap](materi/jaringan-komputer/README.md) · ▶ [Buka kelas](https://arisa-maker.github.io/arisa-lab/#kelas-jaringan-komputer)
+
+</details>
+
+<details>
+<summary><b>🤖 AI401 · Kecerdasan Buatan</b> (lab AI, AI Workbench)</summary>
+
+<br>
+
+| No | Materi | No | Praktikum | Syarat |
+|:-:|---|:-:|---|---|
+| 1 | Pengantar AI & Agen Cerdas | P1 | Pencarian Buta: BFS, DFS, UCS | Materi 2 |
+| 2 | Pencarian Tanpa Informasi | P2 | Pencarian Heuristik: Greedy & A* | Materi 3 |
+| 3 | Pencarian Heuristik: Greedy & A* | P3 | Minimax & Alpha-Beta Pruning | Materi 4 |
+| 4 | Pencarian Adversarial: Minimax | P4 | CSP: Jadwal Pemeliharaan Gardu | Materi 5 |
+| 5 | Constraint Satisfaction Problem | P5 | Sistem Pakar Diagnosis Trafo | Materi 6 |
+| 6 | Logika & Sistem Pakar | P6 | Klasifikasi Gangguan Inverter (k-NN) | Materi 7 |
+| 7 | Machine Learning & Klasifikasi | P7 | Regresi Prakiraan Beban Listrik | Materi 8 |
+| 8 | Regresi & Prakiraan Beban | P8 | Q-learning Robot Inspeksi Gardu | Materi 10 |
+| 9 | Jaringan Saraf & Diagnosis Sinyal | | | |
+| 10 | Reinforcement Learning & AI untuk Energi | | | |
+
+Praktikum memakai **AI Workbench** di laptop lab AI (7 alat interaktif). Semua algoritma berjalan di browser.
+
+📂 [Baca materi lengkap](materi/kecerdasan-buatan/README.md) · ▶ [Buka kelas](https://arisa-maker.github.io/arisa-lab/#kelas-kecerdasan-buatan)
+
+</details>
+
+Daftar semua mata kuliah: [`materi/`](materi/README.md)
+
+## 🗂️ Struktur Repositori
+
+```text
+arisa-lab/
+├── index.html                 # Halaman utama virtual lab
+├── css/style.css              # Gaya tampilan
+├── js/                        # Kode virtual lab
+│   ├── config.js              #   Pengaturan (Google Client ID, kapan identitas diminta)
+│   ├── courses.js             #   ★ Data mata kuliah: materi, kuis, praktikum
+│   ├── app.js                 #   Alur aplikasi & navigasi
+│   ├── building.js            #   Gedung 3D (lobi, lorong, pintu divisi)
+│   ├── scene.js               #   Ruang kelas biasa
+│   ├── datacenter.js          #   Ruang data center (Cloud Computing)
+│   ├── characters.js          #   Karakter guru & mahasiswa
+│   ├── walker.js, exitdoor.js #   Avatar berjalan & pintu keluar di dalam ruangan
+│   ├── gestures.js            #   Zoom & putar dengan mouse/touchpad
+│   ├── hardware.js, rackview.js   # Perangkat rak & port
+│   ├── netsim.js, ios.js, iosgrammar.js, netconsole.js, netlab3d.js, nethw.js  # Lab & simulator Jaringan Komputer
+│   ├── aisim.js, aiconsole.js, ailab3d.js  # Lab & AI Workbench Kecerdasan Buatan
+│   ├── cloudsim.js, console.js    # Konsol cloud simulasi untuk praktikum
+│   └── board.js, presence.js, voice.js
+├── vendor/                    # Three.js & Trystero (sudah disertakan)
+├── materi/                    # Materi per mata kuliah untuk dibaca di GitHub (otomatis)
+├── docs/                      # Dokumentasi pengembangan
+├── tools/build-materi.mjs     # Pembuat folder materi/ dari js/courses.js
+└── .github/workflows/pages.yml    # Terbit otomatis ke GitHub Pages
+```
+
+Penjelasan tiap berkas ada di [docs/panduan-pengembangan.md](docs/panduan-pengembangan.md).
+
+## 💻 Menjalankan di Komputer Sendiri
+
+Tidak perlu instalasi paket. Cukup jalankan server statis apa saja dari folder repositori:
 
 ```bash
+git clone https://github.com/arisa-maker/arisa-lab.git
+cd arisa-lab
 python3 -m http.server 8000
 # buka http://localhost:8000
 ```
 
-## Deploy
+> Buka lewat server seperti di atas, bukan dengan klik ganda `index.html`, karena modul JavaScript tidak berjalan dari `file://`.
 
-GitHub Pages: Settings → Pages → Source: *GitHub Actions* (workflow `.github/workflows/pages.yml` sudah tersedia).
+## 🌐 Terbit ke GitHub Pages
+
+Situs terbit otomatis lewat workflow [`.github/workflows/pages.yml`](.github/workflows/pages.yml) **setiap kali ada push ke `main`**.
+
+Langkah sekali saja untuk menyalakannya:
+
+1. Buka **Settings → Pages** di repositori ini.
+2. Pada **Build and deployment → Source**, pilih **GitHub Actions**.
+3. Buka tab **Actions**, pilih **Deploy ke GitHub Pages**, lalu klik **Run workflow** (atau cukup push perubahan apa pun).
+4. Setelah selesai, situs ada di **<https://arisa-maker.github.io/arisa-lab/>**.
+
+## ✏️ Mengubah Isi Lab
+
+- **Materi, kuis, praktikum**: ubah `js/courses.js`, lalu perbarui salinan di GitHub dengan:
+
+  ```bash
+  node tools/build-materi.mjs
+  ```
+
+- **Membuka mata kuliah baru (divisi)**: ikuti [panduan pengembangan](docs/panduan-pengembangan.md#menambah-atau-membuka-mata-kuliah-divisi).
+- **Login Google**: isi `googleClientId` di `js/config.js` (tipe *Web application*, tambahkan `https://arisa-maker.github.io` ke *Authorized JavaScript origins*).
+- **Kapan identitas diminta**: `askIdentityAfter` di `js/config.js` (`1` = setelah materi pertama, `0` = sebelum mulai).
+
+## 📎 Sumber & Atribusi
+
+- Kerangka topik Cloud Computing diadaptasi dari [Amey-Thakur/AWS-CERTIFIED-CLOUD-PRACTITIONER-CLF-C01](https://github.com/Amey-Thakur/AWS-CERTIFIED-CLOUD-PRACTITIONER-CLF-C01) (CC BY 4.0) dan ditulis ulang dalam Bahasa Indonesia. Slide AWS Academy, buku, dan kumpulan soal ujian dari repositori itu tidak disalin.
+- Konsol cloud di lab adalah **simulasi untuk belajar**, bukan konsol AWS asli. Tidak ada sumber daya cloud sungguhan yang dibuat.
+- Pustaka: [Three.js](https://threejs.org/) (MIT) untuk grafis 3D, [Trystero](https://github.com/dmotz/trystero) (MIT) untuk fitur kenalan P2P.
+- Nama merek perangkat (Arista, Cisco, Juniper, Palo Alto, Dell, HPE, Supermicro, Vertiv) dipakai hanya sebagai contoh edukatif.
+
+---
+
+<div align="center">
+
+Dibuat oleh **Arisa** untuk mahasiswa · Dikembangkan bersama Claude
+
+</div>
