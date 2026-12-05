@@ -859,6 +859,8 @@ export function createDataCenter(container, { onRackClick, onLaptopClick } = {})
       const pos = new THREE.Vector3(x + (z > 2 ? 0.25 : 0), 0, z);
       npc.position.copy(pos);
       npc.rotation.y = Math.PI;
+      // Kursi kosong: mahasiswa contoh disembunyikan, yang tampil hanya orang yang login
+      npc.visible = false;
       scene.add(npc);
       seats.push({ pos, npc, person: null });
       k++;
@@ -1253,7 +1255,7 @@ export function createDataCenter(container, { onRackClick, onLaptopClick } = {})
         if (!ids.has(id)) {
           scene.remove(p.char);
           p.seat.person = null;
-          p.seat.npc.visible = true;
+          p.seat.npc.visible = false;
           people.delete(id);
         }
       }

@@ -106,6 +106,8 @@ export function createClassroom(container) {
       });
       npc.position.set(x, -0.12, z + 0.55);
       npc.rotation.y = Math.PI;
+      // Kursi kosong: mahasiswa contoh disembunyikan, yang tampil hanya orang yang login
+      npc.visible = false;
       scene.add(npc);
       seats.push({ pos: new THREE.Vector3(x, -0.12, z + 0.55), npc, person: null });
       k++;
@@ -240,7 +242,7 @@ export function createClassroom(container) {
         if (!ids.has(id)) {
           scene.remove(p.char);
           p.seat.person = null;
-          p.seat.npc.visible = true;
+          p.seat.npc.visible = false;
           people.delete(id);
         }
       }
