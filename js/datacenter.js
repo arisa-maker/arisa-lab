@@ -9,6 +9,7 @@ import { BOARD_W, BOARD_H, parseBlocks, layoutBoard, drawBoard } from "./board.j
 import { devicesOf, defaultCables, peerMap, analyze } from "./hardware.js";
 import { makeExitDoor } from "./exitdoor.js";
 import { createWalker } from "./walker.js";
+import { attachGestures } from "./gestures.js";
 
 export const RACK_TYPES = {
   network: { color: 0xf59e0b, css: "#f59e0b", led: 0xfbbf24, short: "JARINGAN" },
@@ -909,7 +910,15 @@ export function createDataCenter(container, { onRackClick, onLaptopClick, onExit
     if (hit?.object === floor) return { floor: hit.point };
     return hit?.object.userData.rack || null;
   }
-  el.addEventListener("pointerdown", (e) => (drag = { x: e.clientX, y: e.clientY, yaw: tYaw, pitch: tPitch, moved: false }));
+  // Mouse & touchpad: roda/cubit untuk zoom, geser dua jari kiri-kanan untuk memutar
+  const gest = attachGestures(el, {
+    onTurn(dx) {
+      if (view === "walk" && walker.active) walker.turn(-dx * 0.006);
+      else tYaw = view === "orbit" ? tYaw - dx * 0.004 : THREE.MathUtils.clamp(tYaw - dx * 0.003, -0.7, 0.7);
+    },
+  });
+  let baseFov = 50;
+  el.addEventListener("pointerdown", (e) => (drag = { x: e.clientX, y: e.clientY, lastX: e.clientX, yaw: tYaw, pitch: tPitch, moved: false }));
   el.addEventListener("pointerup", (e) => {
     if (drag && !drag.moved) {
       const r = pick(e);
@@ -941,7 +950,14 @@ export function createDataCenter(container, { onRackClick, onLaptopClick, onExit
       }
       return;
     }
+    if (gest.pinching) { drag.moved = true; return; }
     if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 6) drag.moved = true;
+    if (view === "walk" && walker.active) {
+      // Seret ke kiri/kanan memutar badan avatar
+      walker.turn(-(e.clientX - drag.lastX) * 0.008);
+      drag.lastX = e.clientX;
+      return;
+    }
     tYaw = view === "orbit" ? drag.yaw - (e.clientX - drag.x) * 0.006 : THREE.MathUtils.clamp(drag.yaw - (e.clientX - drag.x) * 0.004, -0.7, 0.7);
     tPitch = THREE.MathUtils.clamp(drag.pitch + (e.clientY - drag.y) * 0.003, -0.25, 0.35);
   });
@@ -957,7 +973,8 @@ export function createDataCenter(container, { onRackClick, onLaptopClick, onExit
     if (!w || !h) return;
     renderer.setSize(w, h);
     camera.aspect = w / h;
-    camera.fov = w / h < 1 ? 62 : 50;
+    baseFov = w / h < 1 ? 62 : 50;
+    camera.fov = baseFov / gest.zoom;
     camera.updateProjectionMatrix();
   }
   new ResizeObserver(resize).observe(container);
@@ -1024,7 +1041,7 @@ export function createDataCenter(container, { onRackClick, onLaptopClick, onExit
     if (view === "walk" && selfWalking) {
       walker.camera(camTarget, lookTarget);
     } else if (view === "board") {
-      const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+      const tanV = Math.tan(THREE.MathUtils.degToRad(baseFov / 2));
       const dist = Math.max((BH + 0.4) / 2 / tanV, (BW + 0.4) / 2 / (tanV * camera.aspect));
       camTarget.set(yaw * 1.1, BY + pitch * 1.5, Math.min(BZ + dist, 3));
       lookTarget.set(yaw * 4.6, BY + pitch * 1.5, BZ);
@@ -1185,6 +1202,7 @@ export function createDataCenter(container, { onRackClick, onLaptopClick, onExit
       u.arms[0].rotation.z += ((cheering ? 2.9 : -0.12) - u.arms[0].rotation.z) * 0.15;
     });
 
+    gest.apply(camera, baseFov);
     renderer.render(scene, camera);
   }
   tick();
@@ -1207,7 +1225,7 @@ export function createDataCenter(container, { onRackClick, onLaptopClick, onExit
       boardTex.needsUpdate = true;
     },
     getBoardImage() { return boardCanvas.toDataURL("image/png"); },
-    setView(v) { view = v; tYaw = tPitch = 0; if (v === "orbit") yaw = tYaw = Math.PI - 0.5; },
+    setView(v) { view = v; tYaw = tPitch = 0; gest.reset(); if (v === "orbit") yaw = tYaw = Math.PI - 0.5; },
     spin(d) { spin = d; },
     hold(k, on) { walker.hold(k, on); if (on && walker.canWalk) goWalk(); },
     sit() { walker.sit(); if (view === "walk") view = "board"; },

@@ -4,6 +4,7 @@
 // programmer, ruang NOC, dsb.). Pengunjung menggerakkan avatarnya (klik/ketuk
 // lantai, tombol panah, atau WASD) menuju pintu divisi.
 import * as THREE from "../vendor/three.module.min.js";
+import { attachGestures } from "./gestures.js";
 import { mat, makeCharacter, makeNameTag, lookFromId, animateWalk, wrapText, SKIN, SHIRT, HAIR, HIJAB } from "./characters.js";
 
 const HALF_W = 2.4; // setengah lebar lorong
@@ -1008,6 +1009,16 @@ export function createBuilding(container, courses, { onNearDoor, onNearSpot, onE
   const ndc = new THREE.Vector2();
   let down = null;
   const el = renderer.domElement;
+  // Mouse & touchpad: roda/cubit untuk zoom, geser dua jari kiri-kanan untuk memutar badan
+  const gest = attachGestures(el, {
+    max: 2.2,
+    onTurn(dx) {
+      heading -= dx * 0.006;
+      target = null;
+      pendingDoor = null; pendingSpot = null;
+    },
+  });
+  let baseFov = 55;
   // Geser (seret) layar ke kiri/kanan untuk memutar badan avatar
   el.addEventListener("pointerdown", (e) => {
     down = { x: e.clientX, y: e.clientY, lastX: e.clientX, dragged: false };
@@ -1035,6 +1046,7 @@ export function createBuilding(container, courses, { onNearDoor, onNearSpot, onE
   });
   el.addEventListener("pointermove", (e) => {
     if (down) {
+      if (gest.pinching) { down.dragged = true; down.lastX = e.clientX; return; }
       if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8) down.dragged = true;
       if (down.dragged) {
         heading -= (e.clientX - down.lastX) * 0.008;
@@ -1102,7 +1114,8 @@ export function createBuilding(container, courses, { onNearDoor, onNearSpot, onE
     if (!w || !h) return;
     renderer.setSize(w, h);
     camera.aspect = w / h;
-    camera.fov = w / h < 1 ? 70 : 55;
+    baseFov = w / h < 1 ? 70 : 55;
+    camera.fov = baseFov / gest.zoom;
     camera.updateProjectionMatrix();
   }
   new ResizeObserver(resize).observe(container);
@@ -1206,6 +1219,7 @@ export function createBuilding(container, courses, { onNearDoor, onNearSpot, onE
     sun.position.set(pos.x + 3, 10, pos.z + 4);
     sun.target.position.set(pos.x, 0, pos.z);
 
+    gest.apply(camera, baseFov);
     renderer.render(scene, camera);
   }
   camera.position.set(0, 3.3, pos.z + 5.5);
