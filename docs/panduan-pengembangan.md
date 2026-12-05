@@ -21,6 +21,7 @@ Panduan ini untuk siapa pun yang mengubah virtual lab: menambah mata kuliah (div
 | `js/scene.js` | Ruang kelas 3D biasa (`room: "classroom"`) |
 | `js/datacenter.js` | Ruang data center 3D (`room: "datacenter"`) |
 | `js/walker.js` | Gerak avatar sendiri di dalam kelas / data center (panah atau klik lantai) |
+| `js/gestures.js` | Gerakan mouse & touchpad (zoom, putar) untuk semua ruang 3D |
 | `js/exitdoor.js` | Pintu keluar 3D di dalam ruangan, kembali ke lorong |
 | `js/characters.js` | Karakter 3D guru dan mahasiswa (dibuat dari bentuk dasar, tanpa file model) |
 | `js/board.js` | Papan tulis di dalam ruang 3D |
