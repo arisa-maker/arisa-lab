@@ -330,7 +330,6 @@ function renderMates() {
   if (room) {
     const self = u && presence ? [{ id: presence.selfId, name: u.name, look: lookId, self: true }] : [];
     room.setPeople([...self, ...list]);
-    room.setStudentRacks?.(u ? [{ id: presence?.selfId || "me", name: u.name, self: true }, ...list] : list);
   }
 }
 
