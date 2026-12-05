@@ -2,7 +2,7 @@ import { COURSES } from "./courses.js";
 import { CONFIG } from "./config.js";
 import { createClassroom } from "./scene.js";
 import { createDataCenter, RACK_TYPES } from "./datacenter.js";
-import { createBuilding } from "./building.js";
+import { createBuilding, divisionOf } from "./building.js";
 import { joinClass } from "./presence.js";
 import { speakIndonesian, indonesianVoice, installHint } from "./voice.js";
 import { createCloud } from "./cloudsim.js";
@@ -43,7 +43,7 @@ function setUser(u) { u ? store.set("vl-user", u) : store.del("vl-user"); onUser
 function renderUserChip() {
   const u = getUser();
   $("#user-chip").hidden = !u;
-  $("#login").hidden = !!u;
+  $("#login").hidden = true; // identitas diisi di gerbang masuk lobi
   if (u) $("#user-chip .name").textContent = u.name;
 }
 $("#logout").addEventListener("click", () => setUser(null));
@@ -68,6 +68,7 @@ $("#identity-cancel").addEventListener("click", () => { $("#identity").close(); 
 
 function finishIdentity(u) {
   setUser({ ...u, at: new Date().toISOString() });
+  if (!$("#home").hidden) toast(`Check-in berhasil. Gerbang masuk sudah terbuka, ${u.name}! 🟢`);
   $("#identity").close();
   identityResolve?.(u);
   identityResolve = null;
@@ -147,9 +148,11 @@ let lastCourse = null;
 function showDoorCard(c) {
   const card = $("#door-card");
   if (!c) { card.hidden = true; return; }
+  currentSpot = null;
+  resetDoorExtras();
   card.hidden = false;
   card.style.setProperty("--accent", c.color);
-  $("#door-code").textContent = `${c.code} · ${c.teacher}`;
+  $("#door-code").textContent = `${divisionOf(c).division} · ${c.code} · ${c.teacher}`;
   $("#door-title").textContent = c.title;
   const done = store.get(`vl-progress-${c.id}`, 0);
   $("#door-desc").textContent = c.comingSoon
@@ -161,6 +164,79 @@ function showDoorCard(c) {
   btn.onclick = () => (location.hash = `kelas-${c.id}`);
 }
 
+function resetDoorExtras() {
+  $("#door-info").hidden = true;
+  $("#door-info").replaceChildren();
+  $("#door-link").hidden = true;
+  $("#door-enter").hidden = false;
+}
+
+// Kartu untuk meja resepsionis (kontak dosen) dan lift.
+let currentSpot = null;
+function showSpotCard(id) {
+  currentSpot = id;
+  const card = $("#door-card");
+  if (!id) { card.hidden = true; resetDoorExtras(); return; }
+  resetDoorExtras();
+  card.hidden = false;
+  const k = CONFIG.contact;
+  const u = getUser();
+  if (id === "gate") {
+    card.style.setProperty("--accent", "#0ea5e9");
+    $("#door-code").textContent = "Gerbang masuk · Lobi";
+    $("#door-title").textContent = u ? `Selamat datang, ${u.name}` : "Check-in di resepsionis dulu";
+    $("#door-desc").textContent = u
+      ? "Gerbang sudah terbuka. Silakan masuk dan pilih divisi di lorong."
+      : "Gerbang terbuka setelah kamu mengisi nama di meja resepsionis.";
+    const b = $("#door-enter");
+    b.hidden = !!u;
+    b.disabled = false;
+    b.textContent = "🛎️ Ke resepsionis";
+    b.onclick = () => building.walkToSpot("reception");
+    return;
+  }
+  if (id === "reception" && !u) {
+    card.style.setProperty("--accent", "#b07a45");
+    $("#door-code").textContent = "Resepsionis · Check-in";
+    $("#door-title").textContent = "Selamat datang di Virtual Lab";
+    $("#door-desc").textContent = "Isi nama dan email (atau masuk dengan Google) untuk check-in. Setelah itu gerbang masuk terbuka. Tidak ada absensi.";
+    const b = $("#door-enter");
+    b.disabled = false;
+    b.textContent = "📝 Check-in";
+    b.onclick = () => askIdentity();
+    return;
+  }
+  if (id === "reception") {
+    card.style.setProperty("--accent", "#b07a45");
+    $("#door-code").textContent = "Resepsionis · Lobi";
+    $("#door-title").textContent = `Kontak Bu ${k.name.split(" ")[0]}`;
+    $("#door-desc").textContent = `Ingin konsultasi atau bimbingan dengan ${k.name}? Kirim email atau buat janji temu.`;
+    const info = $("#door-info");
+    const li1 = document.createElement("li");
+    const a = document.createElement("a");
+    a.href = `mailto:${k.email}`;
+    a.textContent = k.email;
+    li1.append("✉️ ", a);
+    const li2 = document.createElement("li");
+    li2.textContent = `🕘 Jam kantor: ${k.hours}`;
+    info.append(li1, li2);
+    info.hidden = false;
+    $("#door-enter").textContent = "✉️ Kirim email";
+    $("#door-enter").disabled = false;
+    $("#door-enter").onclick = () => { location.href = `mailto:${k.email}`; };
+    const link = $("#door-link");
+    link.href = k.appointmentUrl;
+    link.textContent = "📅 Buat janji temu";
+    link.hidden = false;
+  } else {
+    card.style.setProperty("--accent", "#64748b");
+    $("#door-code").textContent = "Lift · Lantai 1–2";
+    $("#door-title").textContent = "Lantai 2 segera dibuka";
+    $("#door-desc").textContent = "Semua divisi saat ini ada di lantai 1. Lantai 2 disiapkan untuk divisi dan mata kuliah berikutnya.";
+    $("#door-enter").hidden = true;
+  }
+}
+
 function renderHome() {
   $("#home").hidden = false;
   $("#lab").hidden = true;
@@ -168,6 +244,13 @@ function renderHome() {
   if (!building) {
     building = createBuilding($("#building"), COURSES, {
       onNearDoor: showDoorCard,
+      onNearSpot: showSpotCard,
+      gateOpen: !!getUser(),
+      onZoom: (src) => {
+        $("#board-zoom-img").src = src;
+        $("#board-zoom-page").textContent = "Direktori divisi";
+        $("#board-zoom").showModal();
+      },
       onEnter: (c) => (location.hash = `kelas-${c.id}`),
     });
     for (const b of document.querySelectorAll(".pad button")) {
@@ -183,13 +266,19 @@ function renderHome() {
     for (const c of COURSES) {
       const li = document.createElement("li");
       const b = document.createElement("button");
-      b.innerHTML = `<i style="background:${c.color}"></i><span></span><small></small>`;
-      b.querySelector("span").textContent = c.title;
-      b.querySelector("small").textContent = c.comingSoon ? "Segera" : `${c.modules.length} materi`;
+      b.innerHTML = `<i style="background:${c.color}"></i><span><b></b><small></small></span>`;
+      b.querySelector("b").textContent = c.title;
+      b.querySelector("small").textContent = `${divisionOf(c).division} · ${c.comingSoon ? "segera" : `${c.modules.length} materi`}`;
       b.addEventListener("click", () => { building.walkToCourse(c.id); $("#directory").open = false; });
       li.appendChild(b);
       ul.appendChild(li);
     }
+    const li = document.createElement("li");
+    const rb = document.createElement("button");
+    rb.innerHTML = `<i style="background:#b07a45"></i><span><b>Resepsionis & kontak dosen</b><small>Lobi · email dan janji temu</small></span>`;
+    rb.addEventListener("click", () => { building.walkToSpot("reception"); $("#directory").open = false; });
+    li.appendChild(rb);
+    ul.appendChild(li);
   }
   const u = getUser();
   building.setName(u?.name || "", lookId);
@@ -303,6 +392,8 @@ $("#chat-form").addEventListener("submit", (e) => {
 function onUserChanged() {
   renderUserChip();
   const u = getUser();
+  building?.setGateOpen(!!u);
+  if (currentSpot) showSpotCard(currentSpot);
   if (!u) leavePresence();
   else if (presence) presence.setProfile({ name: u.name, intro: u.intro, look: lookId });
   const course = COURSES.find((c) => c.id === presenceCourse) || currentCourse;
@@ -331,7 +422,7 @@ function setupRoomTexts(course) {
     ? "Baca materinya di layar depan ruang data center. Klik rak untuk melihat isinya, lalu jawab pertanyaan berikut."
     : "Baca materinya di papan tulis, lalu jawab pertanyaan berikut.";
   $("#board-zoom-btn").textContent = dc ? "🔍 Perbesar layar" : "🔍 Perbesar papan";
-  $(".back").textContent = "← Kembali ke lorong";
+  $(".back").textContent = "← Kembali ke kantor";
   syncViewButtons();
 }
 
@@ -341,6 +432,9 @@ function syncViewButtons() {
   const v = room.getView();
   $("#view-toggle").textContent =
     v === "board" ? (dc ? "👀 Lihat seluruh ruangan" : "👀 Lihat seluruh kelas") : dc ? "📺 Fokus ke layar" : "📋 Fokus ke papan tulis";
+  const cb = $("#cool-btn");
+  cb.hidden = !dc;
+  cb.classList.toggle("on", v === "cooling");
   const rb = $("#rack-btn");
   if (labMode === "practice") {
     rb.hidden = !dc;
@@ -732,6 +826,10 @@ $("#view-toggle").addEventListener("click", () => {
   room.setView(room.getView() === "board" ? "class" : "board");
   syncViewButtons();
 });
+$("#cool-btn").addEventListener("click", () => {
+  room.setView(room.getView() === "cooling" ? "board" : "cooling");
+  syncViewButtons();
+});
 $("#rack-btn").addEventListener("click", () => {
   clearTimeout(introTimer);
   const target = labMode === "practice" ? "laptop" : "rack";
@@ -745,6 +843,11 @@ function route() {
   window.speechSynthesis?.cancel();
   if ($("#console").open) $("#console").close();
   const m = location.hash.match(/^#(kelas|praktikum)-([\w-]+)/);
+  if (m && !getUser()) {
+    toast("Check-in dulu di resepsionis lobi, lalu lewati gerbang ke divisinya.");
+    location.hash = "beranda";
+    return;
+  }
   if (m) renderLab(m[2], m[1] === "praktikum" ? "practice" : "materi");
   else { leavePresence(); currentCourse = null; renderHome(); }
 }

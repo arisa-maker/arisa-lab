@@ -25,6 +25,7 @@ const LAYOUT = [
   { s: 1, ids: [["CTRL-01", "controller"], ["STO-01", "storage"], ["STO-02", "storage"], ["STO-03", "storage"], ["CMP-05", "compute"], ["CMP-06", "compute"]] },
 ];
 const FRONT = -6.6, BACK = 8, HALF = 4.6;
+const COOL_BACK = BACK + 4.8; // ruang mesin pendingin di belakang dinding kaca
 
 // ---------- Tekstur muka rak ----------
 // Digambar dari daftar perangkat di hardware.js: merek, model, dan port.
@@ -251,10 +252,6 @@ export function createDataCenter(container, { onRackClick, onLaptopClick } = {})
   const front = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2, 4.4), mat(0x334155));
   front.position.set(0, 2.2, FRONT);
   scene.add(front);
-  const back = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2, 4.4), wallMat);
-  back.position.set(0, 2.2, BACK);
-  back.rotation.y = Math.PI;
-  scene.add(back);
   const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2, depth), mat(0x3a4252));
   ceiling.rotation.x = Math.PI / 2;
   ceiling.position.set(0, 4.4, zMid);
@@ -430,13 +427,137 @@ export function createDataCenter(container, { onRackClick, onLaptopClick } = {})
       ctx.fillText(on ? "Balik    32°C" : "Balik    --", w / 2, 134);
     });
   }
+
+  // ---------- Ruang mesin pendingin (terpisah, di balik dinding kaca belakang) ----------
+  // Unit CRAC, chiller, dan panel kontrol suhu ada di ruang sendiri. Udara dingin
+  // dari CRAC masuk ke bawah lantai panggung ruang server lewat kisi bawah dinding;
+  // udara panas kembali dari plafon ruang server lewat kisi atas dinding.
+  const COOL_D = COOL_BACK - BACK, coolMid = (BACK + COOL_BACK) / 2;
+  const coolFloor = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2, COOL_D), mat(0x9aa3ad, { roughness: 0.9 }));
+  coolFloor.rotation.x = -Math.PI / 2;
+  coolFloor.position.set(0, 0, coolMid);
+  coolFloor.receiveShadow = true;
+  scene.add(coolFloor);
+  const coolCeil = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2, COOL_D), mat(0x3a4252));
+  coolCeil.rotation.x = Math.PI / 2;
+  coolCeil.position.set(0, 4.4, coolMid);
+  scene.add(coolCeil);
+  for (const s of [-1, 1]) {
+    const w = new THREE.Mesh(new THREE.PlaneGeometry(COOL_D, 4.4), mat(0xcfd6df));
+    w.position.set(s * HALF, 2.2, coolMid);
+    w.rotation.y = (-s * Math.PI) / 2;
+    scene.add(w);
+  }
+  const coolBackWall = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2, 4.4), mat(0xcfd6df));
+  coolBackWall.position.set(0, 2.2, COOL_BACK);
+  coolBackWall.rotation.y = Math.PI;
+  scene.add(coolBackWall);
+  for (const x of [-2.4, 2.4]) {
+    const l = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 1.6), new THREE.MeshBasicMaterial({ color: 0xf4f8ff }));
+    l.rotation.x = Math.PI / 2;
+    l.position.set(x, 4.38, coolMid);
+    scene.add(l);
+  }
+  const coolLight = new THREE.PointLight(0xe0f2fe, 8, 9, 1.4);
+  coolLight.position.set(0, 3.8, coolMid);
+  scene.add(coolLight);
+
+  // Dinding kaca pemisah dengan kisi udara balik (atas) dan suplai (bawah)
+  const partGlass = new THREE.MeshStandardMaterial({ color: 0xbfe3ff, transparent: true, opacity: 0.14, roughness: 0.05, depthWrite: false, side: THREE.DoubleSide });
+  const glassWall = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2, 3.0), partGlass);
+  glassWall.position.set(0, 0.4 + 1.5, BACK);
+  scene.add(glassWall);
+  const frameMat = mat(0x1f2937, { metalness: 0.5, roughness: 0.4 });
+  for (const x of [-HALF, -2.75, -0.9, 0.9, 2.75, HALF]) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.06, 4.4, 0.08), frameMat);
+    post.position.set(x, 2.2, BACK);
+    scene.add(post);
+  }
+  const grille = (h, color, text) => canvasTexture(1024, Math.round(1024 * h / (HALF * 2)), (ctx, w, hh) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, w, hh);
+    ctx.fillStyle = "rgba(0,0,0,.35)";
+    for (let y = 6; y < hh; y += 10) ctx.fillRect(0, y, w, 4);
+    ctx.fillStyle = "#fff";
+    ctx.font = `bold ${Math.round(hh * 0.42)}px system-ui, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, w / 2, hh / 2);
+  });
+  const retGrille = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2, 0.6), new THREE.MeshBasicMaterial({ map: grille(0.6, "#9a3412", "🔥 Udara panas kembali ke CRAC"), side: THREE.DoubleSide }));
+  retGrille.position.set(0, 4.1, BACK);
+  retGrille.rotation.y = Math.PI;
+  scene.add(retGrille);
+  const supGrille = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2, 0.4), new THREE.MeshBasicMaterial({ map: grille(0.4, "#0e7490", "❄ Udara dingin ke bawah lantai panggung"), side: THREE.DoubleSide }));
+  supGrille.position.set(0, 0.2, BACK);
+  supGrille.rotation.y = Math.PI;
+  scene.add(supGrille);
+  const coolSign = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.42), new THREE.MeshBasicMaterial({
+    map: canvasTexture(780, 126, (ctx, w, h) => {
+      ctx.fillStyle = "#0f172a"; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = "#67e8f9"; ctx.font = "bold 50px system-ui, sans-serif"; ctx.textAlign = "center";
+      ctx.fillText("❄ RUANG MESIN PENDINGIN", w / 2, 80);
+    }),
+  }));
+  coolSign.position.set(0, 3.15, BACK - 0.05);
+  coolSign.rotation.y = Math.PI;
+  scene.add(coolSign);
+
+  // Chiller: mendinginkan air yang dialirkan ke kumparan CRAC
+  const chiller = new THREE.Group();
+  chiller.position.set(0, 0, COOL_BACK - 1.0);
+  scene.add(chiller);
+  const chBody = new THREE.Mesh(new THREE.BoxGeometry(3.0, 1.5, 1.2), mat(0x94a3b8, { metalness: 0.4, roughness: 0.5 }));
+  chBody.position.y = 0.75;
+  chBody.castShadow = true;
+  chiller.add(chBody);
+  const chFace = new THREE.Mesh(new THREE.PlaneGeometry(2.9, 1.4), new THREE.MeshStandardMaterial({
+    map: canvasTexture(580, 280, (ctx, w, h) => {
+      ctx.fillStyle = "#cbd5e1"; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = "#94a3b8"; for (let y = 120; y < h - 16; y += 12) ctx.fillRect(16, y, w - 32, 6);
+      ctx.fillStyle = "#0f172a"; ctx.fillRect(16, 16, 300, 86);
+      ctx.fillStyle = "#67e8f9"; ctx.font = "bold 30px system-ui, sans-serif"; ctx.fillText("CHILLER", 30, 52);
+      ctx.fillStyle = "#e2e8f0"; ctx.font = "22px system-ui, sans-serif"; ctx.fillText("Air keluar 7 °C · masuk 12 °C", 30, 88);
+    }),
+  }));
+  chFace.position.set(0, 0.75, -0.601);
+  chFace.rotation.y = Math.PI;
+  chiller.add(chFace);
+  const chFans = [];
+  for (const fx of [-0.8, 0.8]) {
+    const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.08, 24), mat(0x475569));
+    ring.position.set(fx, 1.54, 0);
+    chiller.add(ring);
+    const fan = new THREE.Group();
+    fan.position.set(fx, 1.6, 0);
+    for (let b = 0; b < 4; b++) {
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.012, 0.12), mat(0x1f2937));
+      blade.rotation.y = (b * Math.PI) / 4;
+      fan.add(blade);
+    }
+    chiller.add(fan);
+    chFans.push(fan);
+  }
+
+  // Panel kontrol suhu (BMS) di dinding kiri ruang pendingin
+  const bmsCanvas = document.createElement("canvas");
+  bmsCanvas.width = 640; bmsCanvas.height = 400;
+  const bmsTex = new THREE.CanvasTexture(bmsCanvas);
+  bmsTex.colorSpace = THREE.SRGBColorSpace;
+  const bms = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.0), new THREE.MeshBasicMaterial({ map: bmsTex }));
+  bms.position.set(0, 2.65, COOL_BACK - 0.04);
+  bms.rotation.y = Math.PI;
+  scene.add(bms);
+  const bmsFrame = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.1, 0.05), frameMat);
+  bmsFrame.position.set(0, 2.65, COOL_BACK - 0.01);
+  scene.add(bmsFrame);
   const cracTex = { on: cracFace(true), off: cracFace(false) };
   const cracs = [];
   const pipeCold = mat(0x38bdf8, { metalness: 0.3 }), pipeHot = mat(0xf97316, { metalness: 0.3 });
   for (const s of [-1, 1]) {
     const g = new THREE.Group();
-    // Di ujung lorong panas, menghadap deretan rak
-    g.position.set(s * 3.85, 0, 2.1);
+    // Di ruang mesin pendingin, menghadap dinding kaca ke ruang server
+    g.position.set(s * 2.3, 0, BACK + 1.3);
     g.rotation.y = Math.PI;
     scene.add(g);
     const body = new THREE.Mesh(new THREE.BoxGeometry(1.3, 2.2, 0.9), mat(0xd7dce4));
@@ -468,12 +589,41 @@ export function createDataCenter(container, { onRackClick, onLaptopClick } = {})
       pipe.position.set(dx, 3.3, -0.3);
       g.add(pipe);
     }
-    const crac = { id: s < 0 ? "CRAC-1" : "CRAC-2", type: "support", sub: "Pendingin", s, x: g.position.x, z: 2.1, group: g, face, fans, on: true, locked: false, glowUntil: 0 };
+    const crac = { id: s < 0 ? "CRAC-1" : "CRAC-2", type: "support", sub: "Pendingin", s, x: g.position.x, z: g.position.z, group: g, face, fans, on: true, locked: false, glowUntil: 0 };
     body.userData.rack = crac;
     face.userData.rack = crac;
     clickables.push(body, face);
     cracs.push(crac);
   }
+
+  function drawBms() {
+    const ctx = bmsCanvas.getContext("2d");
+    const n = cracs.filter((c) => c.on).length;
+    const room = n === 2 ? 22 : n === 1 ? 26 : 35;
+    const ok = n === 2, warn = n === 1;
+    ctx.fillStyle = "#0b1220"; ctx.fillRect(0, 0, 640, 400);
+    ctx.fillStyle = "#1e293b"; ctx.fillRect(0, 0, 640, 56);
+    ctx.fillStyle = "#e2e8f0"; ctx.font = "bold 30px system-ui, sans-serif"; ctx.fillText("Panel Kontrol Suhu (BMS)", 22, 38);
+    ctx.font = "26px system-ui, sans-serif";
+    ctx.fillStyle = "#94a3b8"; ctx.fillText("Setpoint suplai", 22, 104);
+    ctx.fillStyle = "#67e8f9"; ctx.fillText("18 °C", 300, 104);
+    ctx.fillStyle = "#94a3b8"; ctx.fillText("Suhu ruang server", 22, 148);
+    ctx.fillStyle = ok ? "#4ade80" : warn ? "#fbbf24" : "#f87171"; ctx.font = "bold 26px system-ui, sans-serif";
+    ctx.fillText(`${room} °C ${ok ? "· normal" : warn ? "· naik" : "· BAHAYA"}`, 300, 148);
+    ctx.font = "26px system-ui, sans-serif";
+    cracs.forEach((c, i) => {
+      const y = 200 + i * 44;
+      ctx.fillStyle = "#94a3b8"; ctx.fillText(c.id, 22, y);
+      ctx.fillStyle = c.on ? "#4ade80" : "#f87171"; ctx.fillText(c.on ? "● AKTIF" : "● MATI", 300, y);
+    });
+    ctx.fillStyle = "#94a3b8"; ctx.fillText("Chiller", 22, 288);
+    ctx.fillStyle = "#4ade80"; ctx.fillText("● AKTIF · air 7 °C", 300, 288);
+    ctx.fillStyle = "#64748b"; ctx.font = "21px system-ui, sans-serif";
+    ctx.fillText("Nyalakan/matikan CRAC lewat laptop di rak CTRL-01,", 22, 344);
+    ctx.fillText("menu Data Center (sesi Praktikum).", 22, 372);
+    bmsTex.needsUpdate = true;
+  }
+  drawBms();
 
   // Lorong panas di belakang rak: lantai bernuansa jingga dan papan petunjuk
   const hotRowLen = 6 * (RACK_W + 0.02);
@@ -786,10 +936,10 @@ export function createDataCenter(container, { onRackClick, onLaptopClick } = {})
       return;
     }
     if (focus === "support") {
-      // Kamera di lorong panas kanan, menghadap unit CRAC-2 di ujungnya
-      tTarget = { pos: new THREE.Vector3(2.75, 0, 1.3), rot: Math.PI + 0.4, point: 1 };
-      rackCam.pos.set(3.9, 2.3, -4.9);
-      rackCam.look.set(3.75, 1.15, 2.1);
+      // Kamera di belakang ruang server, memandang ruang pendingin lewat dinding kaca
+      tTarget = { pos: new THREE.Vector3(-1.4, 0, BACK - 1.0), rot: 0.5, point: null };
+      rackCam.pos.set(0.5, 2.6, BACK - 4.4);
+      rackCam.look.set(0, 1.5, BACK + 2.4);
       return;
     }
     const list = focusRacks();
@@ -833,6 +983,9 @@ export function createDataCenter(container, { onRackClick, onLaptopClick } = {})
     } else if (view === "laptop") {
       camTarget.set(0.5 + yaw * 3, 1.8 + pitch * 2, -2.75);
       lookTarget.set(DESK.x, 1.15, DESK.z - 0.35);
+    } else if (view === "cooling") {
+      camTarget.set(0.5 + yaw * 3, 2.6 + pitch * 2, BACK - 4.4);
+      lookTarget.set(yaw * 2, 1.5, BACK + 2.4);
     } else if (view === "rack") {
       camTarget.copy(rackCam.pos).add(tmp.set(yaw * 2, pitch * 2, 0));
       lookTarget.copy(rackCam.look);
@@ -896,6 +1049,7 @@ export function createDataCenter(container, { onRackClick, onLaptopClick } = {})
     const airOn = anyCrac && airLevel > 0;
     coldPts.visible = hotPts.visible = airOn;
     for (const c of cracs) for (const f of c.fans) f.rotation.y += c.on ? dt * 14 : 0;
+    for (const f of chFans) f.rotation.y += dt * 10;
     if (airOn) {
       const k = focus === "support" ? 1 : 0.75;
       coldPts.material.opacity = hotPts.material.opacity = focus === "support" ? 0.95 : 0.55;
@@ -919,9 +1073,9 @@ export function createDataCenter(container, { onRackClick, onLaptopClick } = {})
           // di bawah plafon: mengalir kembali ke CRAC
           p.y = 4.1;
           p.z += dt * k * 1.4;
-          p.x += (p.s * 3.9 - p.x) * dt;
+          p.x += (p.s * 2.3 - p.x) * dt;
         }
-        if (p.z > 1.6) spawnHot(p);
+        if (p.z > BACK - 0.1) spawnHot(p);
         hp[i * 3] = p.x; hp[i * 3 + 1] = p.y; hp[i * 3 + 2] = p.z;
       });
       hotPts.geometry.attributes.position.needsUpdate = true;
@@ -1019,6 +1173,7 @@ export function createDataCenter(container, { onRackClick, onLaptopClick } = {})
         power = null;
         repaintFaces(null);
         for (const c of cracs) if (!c.on) { c.on = true; c.face.material.map = cracTex.on; }
+        drawBms();
         for (const r of racks) { r.ledGroup.visible = true; r.busy = false; if (r.sub !== r.baseSub) { r.sub = r.baseSub; paintLabel(r); } }
         updateFocusTargets();
         return;
@@ -1031,6 +1186,7 @@ export function createDataCenter(container, { onRackClick, onLaptopClick } = {})
         const on = !!power[c.id];
         if (on !== c.on) { c.on = on; c.face.material.map = on ? cracTex.on : cracTex.off; }
       }
+      drawBms();
       for (const r of racks) {
         const off = !power[r.id];
         let sub = r.baseSub;
