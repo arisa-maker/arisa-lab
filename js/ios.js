@@ -1,6 +1,7 @@
 // CLI ala Cisco IOS (subset untuk belajar) dan Command Prompt PC untuk simulator jaringan.
 // Mendukung singkatan perintah (conf t, int g0/0, sh ip int br, no shut), mode
 // user/privileged/config/interface/router/vlan/dhcp/line, dan "?" untuk bantuan.
+import { completeLine, contextHelp } from "./iosgrammar.js";
 import { ip2n, n2ip, maskBits, sameNet, longName, portKind, classfulNet, INVENTORY, nicOf } from "./netsim.js";
 
 const PROMPTS = { user: ">", priv: "#", config: "(config)#", if: "(config-if)#", range: "(config-if-range)#", subif: "(config-subif)#", router: "(config-router)#", vlan: "(config-vlan)#", dhcp: "(dhcp-config)#", line: "(config-line)#" };
@@ -268,7 +269,7 @@ export function createIos(net, devId, { remoteFrom = null } = {}) {
     if (!line.trim()) return [];
     history.push(line);
     let t = line.trim().split(/\s+/);
-    if (t[t.length - 1] === "?" || line.endsWith("?")) return help(line.replace(/\?$/, "").trim());
+    if (line.endsWith("?")) return helpAt(line.slice(0, -1));
     // "do" di mode konfigurasi
     if (mode !== "user" && mode !== "priv" && abbr(t[0], "do") && t[0].length >= 2) {
       const save = mode;
@@ -839,6 +840,10 @@ export function createIos(net, devId, { remoteFrom = null } = {}) {
     dhcp: [["network", "Jaringan pool"], ["default-router", "Gateway klien"], ["dns-server", "Server DNS klien"], ["exit", "Kembali"]],
     line: [["password", "Password line"], ["login", "Wajib password"], ["login local", "Pakai username lokal"], ["transport input", "Protokol: ssh/telnet/all"], ["exit", "Kembali"]],
   };
+  const ports = () => INVENTORY[devId]?.ports || Object.keys(D().ifaces || {});
+  function helpAt(before) {
+    return contextHelp(mode, D().type, ports(), before) || help(before.trim());
+  }
   function help(prefix) {
     const m = { range: "if", subif: "if" }[mode] || mode;
     const list = HELP[m];
@@ -852,6 +857,10 @@ export function createIos(net, devId, { remoteFrom = null } = {}) {
     get secret() { return !!pending?.secret; },
     prompt,
     exec,
+    // Tombol Tab: lengkapi kata yang sedang diketik
+    complete(line) { return pending ? { line, list: [] } : completeLine(mode, D().type, ports(), line); },
+    // Tombol "?" langsung (tanpa Enter), seperti IOS
+    help(line) { return pending ? null : helpAt(line); },
     // Banner & login console saat sesi dibuka
     start() {
       const d = D();
