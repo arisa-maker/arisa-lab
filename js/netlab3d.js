@@ -3,6 +3,20 @@
 import * as THREE from "../vendor/three.module.min.js";
 import { mat } from "./characters.js";
 import { INVENTORY, portKind } from "./netsim.js";
+import { drawDevice, svgUrl } from "./nethw.js";
+
+// Gambar panel perangkat sebenarnya (SVG) -> tekstur 3D
+function svgTex(svg, w, h) {
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  const img = new Image();
+  img.onload = () => { c.getContext("2d").drawImage(img, 0, 0, w, h); t.needsUpdate = true; };
+  img.src = svgUrl(svg);
+  return t;
+}
 
 function labelTex(text, bg = "#0f172a", fg = "#e2e8f0", w = 256, hgt = 64, font = 30) {
   const c = document.createElement("canvas");
@@ -47,42 +61,34 @@ export function addNetworkLab(scene) {
   sign.position.set(0, RH + 0.18, RD / 2);
   rack.add(sign);
   const order = ["R1", "R2", "R3", "SW1", "SW2"];
-  const devY = { R1: 1.78, R2: 1.56, R3: 1.34, SW1: 1.0, SW2: 0.78 };
+  const devY = { R1: 1.8, R2: 1.6, R3: 1.4, SW1: 1.08, SW2: 0.96 };
   for (const id of order) {
     const type = INVENTORY[id].type;
+    const draw = drawDevice(id, type);
+    const FW = RW - 0.06, FH = type === "router" ? FW * (draw.h / draw.w) : FW * (draw.h / draw.w);
     const g = new THREE.Group();
     g.position.set(0, devY[id], 0);
     rack.add(g);
-    const body = new THREE.Mesh(new THREE.BoxGeometry(RW - 0.06, 0.16, RD - 0.1), mat(type === "router" ? 0x24364d : 0x1e293b, { metalness: 0.4, roughness: 0.5 }));
+    const body = new THREE.Mesh(new THREE.BoxGeometry(FW, FH, RD - 0.1), mat(type === "router" ? 0x3a4049 : 0x2f5d8a, { metalness: 0.4, roughness: 0.5 }));
     body.userData.netdev = id;
     g.add(body);
     hits.push(body);
-    const face = new THREE.Mesh(new THREE.PlaneGeometry(RW - 0.06, 0.16), mat(type === "router" ? 0x2b4a6b : 0x334155));
+    // panel dengan gambar perangkat asli (Cisco 1941 / Catalyst 2960)
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(FW, FH), new THREE.MeshBasicMaterial({ map: svgTex(draw.svg, 1024, Math.round(1024 * draw.h / draw.w)) }));
     face.position.z = (RD - 0.1) / 2 + 0.002;
     face.userData.netdev = id;
     g.add(face);
     hits.push(face);
-    const lab = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.07), new THREE.MeshBasicMaterial({ map: labelTex(id, "#0b1220", "#7dd3fc", 128, 56, 34) }));
-    lab.position.set(-(RW - 0.06) / 2 + 0.11, 0.02, face.position.z + 0.002);
-    g.add(lab);
-    // port + lampu
-    const ports = INVENTORY[id].ports.filter((p) => portKind(p) !== "console");
-    const x0 = -0.2, span = 0.58;
-    ports.forEach((p, i) => {
-      const x = x0 + (ports.length === 1 ? 0 : (i / (ports.length - 1)) * span);
-      const jack = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.03, 0.01), mat(p.startsWith("Se") ? 0x7f1d1d : 0x0b0f16));
-      jack.position.set(x, -0.03, face.position.z + 0.005);
-      g.add(jack);
+    // lampu link tepat di atas tiap port pada gambar
+    for (const p of INVENTORY[id].ports) {
+      const q = draw.ports[p];
+      if (!q || portKind(p) === "console") continue;
       const lm = new THREE.MeshBasicMaterial({ color: 0x334155 });
-      const led = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.014, 0.006), lm);
-      led.position.set(x, 0.03, face.position.z + 0.004);
+      const led = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.008, 0.004), lm);
+      led.position.set(((q.x + q.w / 2) / draw.w - 0.5) * FW, (0.5 - (q.y - 5) / draw.h) * FH, face.position.z + 0.003);
       g.add(led);
       leds.push({ dev: id, port: p, mat: lm, phase: Math.random() * 6 });
-    });
-    // lampu power
-    const pw = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.016, 0.006), new THREE.MeshBasicMaterial({ color: 0x22c55e }));
-    pw.position.set((RW - 0.06) / 2 - 0.05, 0.04, face.position.z + 0.004);
-    g.add(pw);
+    }
   }
   // patch kabel menggantung di sisi rak
   const cableM = mat(0x2563eb);
@@ -129,6 +135,45 @@ export function addNetworkLab(scene) {
     bench.add(led);
     leds.push({ dev: id, port: "Fa0", mat: lm, phase: Math.random() * 6 });
   });
+  // Casing PC Dell OptiPlex di bawah meja + access point TP-Link di dinding + laptop WiFi
+  pcs.forEach((id, i) => {
+    const tower = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.36, 0.34), mat(0x1f2125, { roughness: 0.6 }));
+    tower.position.set(-0.95 + i * 0.55, 0.19, -0.12);
+    bench.add(tower);
+    const front = new THREE.Mesh(new THREE.PlaneGeometry(0.17, 0.34), new THREE.MeshBasicMaterial({ map: labelTex("DELL", "#2a2d33", "#e5e7eb", 96, 192, 22) }));
+    front.position.set(-0.95 + i * 0.55, 0.19, 0.051);
+    bench.add(front);
+  });
+  const ap = new THREE.Group();
+  ap.position.set(-1.25, 2.3, -0.38);
+  bench.add(ap);
+  const apBody = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.04, 32), mat(0xf8fafc, { roughness: 0.4 }));
+  apBody.rotation.x = Math.PI / 2;
+  ap.add(apBody);
+  const apLogo = new THREE.Mesh(new THREE.CircleGeometry(0.1, 32), new THREE.MeshBasicMaterial({ map: labelTex("tp-link", "#f8fafc", "#0f766e", 128, 128, 26) }));
+  apLogo.position.z = 0.021;
+  ap.add(apLogo);
+  const apLed = new THREE.MeshBasicMaterial({ color: 0x22c55e });
+  const apL = new THREE.Mesh(new THREE.CircleGeometry(0.012, 12), apLed);
+  apL.position.set(0, -0.06, 0.022);
+  ap.add(apL);
+  const lap1 = new THREE.Group();
+  lap1.position.set(-1.05, 0.79, 0.18);
+  lap1.rotation.y = 0.25;
+  bench.add(lap1);
+  lap1.add(new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.02, 0.24), mat(0x1f2125)));
+  const l1lid = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.22, 0.012), mat(0x1f2125));
+  l1lid.position.set(0, 0.11, -0.12);
+  l1lid.rotation.x = -0.2;
+  lap1.add(l1lid);
+  const l1scr = new THREE.Mesh(new THREE.PlaneGeometry(0.31, 0.19), new THREE.MeshBasicMaterial({ map: labelTex("📶 LAPTOP1", "#0b3b66", "#bfdbfe", 256, 160, 28) }));
+  l1scr.position.set(0, 0.11, -0.112);
+  l1scr.rotation.x = -0.2;
+  l1scr.userData.netdev = "LAPTOP1";
+  lap1.add(l1scr);
+  hits.push(l1scr);
+  leds.push({ dev: "LAPTOP1", port: "Wlan0", mat: apLed, phase: 0, ap: true });
+
   // Laptop (membuka Simulator Jaringan)
   const lap = new THREE.Group();
   lap.position.set(0.95, 0.79, 0.12);
@@ -175,6 +220,7 @@ export function addNetworkLab(scene) {
       for (const l of leds) {
         let st = "nolink";
         if (api) st = api.portState(l.dev, l.port);
+        if (l.ap) { l.mat.color.setHex(api && st === "up" ? (Math.sin(t * 6) > 0 ? 0x22c55e : 0x86efac) : 0x22c55e); continue; }
         const c = COLORS[st] ?? 0x334155;
         // lampu hijau berkedip seperti lalu lintas data
         const blink = st === "up" && Math.sin(t * 9 + l.phase) > 0.6 ? 0x86efac : c;

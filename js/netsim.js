@@ -10,21 +10,27 @@ export const INVENTORY = {
   PC2: { type: "pc", ports: ["Fa0", "RS232"] },
   PC3: { type: "pc", ports: ["Fa0", "RS232"] },
   PC4: { type: "pc", ports: ["Fa0", "RS232"] },
-  SW1: { type: "switch", ports: [...range("Fa0/", 1, 8), "Gi0/1", "Gi0/2", "Console"] },
-  SW2: { type: "switch", ports: [...range("Fa0/", 1, 8), "Gi0/1", "Gi0/2", "Console"] },
+  SW1: { type: "switch", ports: [...range("Fa0/", 1, 24), "Gi0/1", "Gi0/2", "Console"] },
+  SW2: { type: "switch", ports: [...range("Fa0/", 1, 24), "Gi0/1", "Gi0/2", "Console"] },
   R1: { type: "router", ports: ["Gi0/0", "Gi0/1", "Se0/0/0", "Se0/0/1", "Console"] },
   R2: { type: "router", ports: ["Gi0/0", "Gi0/1", "Se0/0/0", "Se0/0/1", "Console"] },
   R3: { type: "router", ports: ["Gi0/0", "Gi0/1", "Se0/0/0", "Se0/0/1", "Console"] },
+  // Access point WiFi (bridge nirkabel ke kabel) dan laptop dengan kartu WiFi
+  AP1: { type: "ap", ports: ["Gi0"] },
+  LAPTOP1: { type: "pc", ports: ["Wlan0"], nic: "Wlan0" },
 };
+// Port jaringan utama milik PC/laptop (Packet Tracer: FastEthernet0 / Wireless0)
+export const nicOf = (id) => INVENTORY[id]?.nic || "Fa0";
+export const isWireless = (p) => p === "Wlan0";
 export const CABLES = {
   straight: { label: "Straight-through", color: "#111827" },
   cross: { label: "Crossover", color: "#2563eb" },
   console: { label: "Console (rollover)", color: "#0ea5e9" },
   serial: { label: "Serial DCE/DTE", color: "#dc2626" },
 };
-export const portKind = (p) => (p === "RS232" || p === "Console" ? "console" : p.startsWith("Se") ? "serial" : "eth");
-const FULLNAME = { Fa: "FastEthernet", Gi: "GigabitEthernet", Se: "Serial" };
-export const longName = (p) => p.replace(/^(Fa|Gi|Se)/, (m) => FULLNAME[m]);
+export const portKind = (p) => (p === "RS232" || p === "Console" ? "console" : p.startsWith("Se") ? "serial" : p === "Wlan0" ? "wifi" : "eth");
+const FULLNAME = { Fa: "FastEthernet", Gi: "GigabitEthernet", Se: "Serial", Wlan: "Wireless" };
+export const longName = (p) => p.replace(/^(Fa|Gi|Se|Wlan)/, (m) => FULLNAME[m]);
 
 // ---------- Alamat IP ----------
 export function ip2n(ip) {
@@ -69,6 +75,13 @@ function freshDevice(id) {
   const d = { id, type: inv.type, ifaces: {} };
   if (inv.type === "pc") {
     d.ip = ""; d.mask = ""; d.gw = ""; d.dhcp = false;
+    if (inv.nic === "Wlan0") d.wifi = { ssid: "", pass: "" };
+    return d;
+  }
+  if (inv.type === "ap") {
+    // Konfigurasi AP lewat tab Config (GUI), seperti Packet Tracer
+    Object.assign(d, { ssid: "", security: "open", pass: "", channel: 6, power: true });
+    d.ifaces.Gi0 = { shutdown: false, mode: "access", vlan: 1 };
     return d;
   }
   d.hostname = inv.type === "router" ? "Router" : "Switch";
@@ -105,6 +118,11 @@ export function createNet(key) {
   let s;
   try { s = { ...fresh(), ...JSON.parse(localStorage.getItem(key)) }; } catch { s = fresh(); }
   for (const id of Object.keys(INVENTORY)) if (!s.devices[id]) s.devices[id] = freshDevice(id);
+  // Status lama (switch 8 port) -> tambahkan port yang belum ada
+  for (const [id, inv] of Object.entries(INVENTORY)) {
+    const D = s.devices[id], F = freshDevice(id);
+    for (const [p, i] of Object.entries(F.ifaces)) if (!D.ifaces[p]) D.ifaces[p] = i;
+  }
   const subs = new Set();
   const save = () => { try { localStorage.setItem(key, JSON.stringify(s)); } catch {} };
   let cache = null;
@@ -128,18 +146,31 @@ export function createNet(key) {
     if (l.cable === "console") return ka === "console" && kb === "console" && (dev(l.a.dev).type === "pc") !== (dev(l.b.dev).type === "pc");
     if (l.cable === "serial") return ka === "serial" && kb === "serial";
     if (ka !== "eth" || kb !== "eth") return false;
-    const cls = (id) => (dev(id).type === "switch" ? "X" : "N");
+    const cls = (id) => (dev(id).type === "switch" ? "X" : "N"); // AP = perangkat ujung (seperti PC)
     const same = cls(l.a.dev) === cls(l.b.dev);
     return l.cable === "cross" ? same : l.cable === "straight" ? !same : false;
   }
+  // Laptop tersambung ke AP mana? (SSID cocok dan password WPA2 benar)
+  function assocOf(id) {
+    const W = dev(id)?.wifi;
+    if (!W?.ssid) return null;
+    for (const D of Object.values(s.devices)) {
+      if (D.type !== "ap" || !D.power || !D.ssid || D.ssid !== W.ssid) continue;
+      if (D.security === "wpa2" && D.pass !== W.pass) continue;
+      return D.id;
+    }
+    return null;
+  }
+  const clientsOf = (ap) => Object.keys(s.devices).filter((id) => assocOf(id) === ap);
   function adminUp(d, p) {
     const D = dev(d);
-    if (D.type === "pc") return true;
+    if (D.type === "pc" || D.type === "ap") return true;
     const i = D.ifaces[p];
     return !!i && !i.shutdown;
   }
   // Status port fisik: "up" | "down" (admin) | "nolink" | "bad"
   function portState(d, p) {
+    if (portKind(p) === "wifi") return assocOf(d) ? "up" : "nolink";
     const pe = peerOf(d, p);
     if (!pe) return "nolink";
     if (!cableOk(pe.link)) return "bad";
@@ -159,7 +190,7 @@ export function createNet(key) {
   function l3Ifaces(id) {
     const D = dev(id);
     if (D.type === "pc") {
-      return D.ip && D.mask ? [{ dev: id, name: "Fa0", phys: "Fa0", ip: D.ip, mask: D.mask, vlan: null }] : [];
+      return D.ip && D.mask ? [{ dev: id, name: nicOf(id), phys: nicOf(id), ip: D.ip, mask: D.mask, vlan: null }] : [];
     }
     const out = [];
     for (const [name, i] of Object.entries(D.ifaces)) {
@@ -187,6 +218,7 @@ export function createNet(key) {
     // Kirim frame dari (devId, port) dengan tag vlan (null = untagged) ke kabel.
     function sendOut(devId, port, tag) {
       if (portState(devId, port) !== "up") return;
+      if (portKind(port) === "wifi") { if (tag == null) arrive(assocOf(devId), "Wlan0", null); return; }
       const pe = peerOf(devId, port);
       if (!pe || portKind(port) === "console") return;
       arrive(pe.dev, pe.port, tag);
@@ -198,6 +230,14 @@ export function createNet(key) {
       const X = dev(devId);
       if (X.type === "pc") {
         if (tag == null) l3Ifaces(devId).forEach(addEndpoint);
+        return;
+      }
+      if (X.type === "ap") {
+        // AP menjembatani frame tanpa tag antara port kabel dan klien nirkabel
+        if (tag != null || seen.has(`${devId}#ap`)) return;
+        seen.add(`${devId}#ap`);
+        if (port !== "Gi0") sendOut(devId, "Gi0", null);
+        for (const c of clientsOf(devId)) arrive(c, "Wlan0", null);
         return;
       }
       if (X.type === "router") {
@@ -367,7 +407,7 @@ export function createNet(key) {
     if (S.type === "pc") {
       const e = l3Ifaces(srcId)[0];
       if (!e) return { ok: false, hops, reason: "noip" };
-      if (portState(srcId, "Fa0") !== "up") return { ok: false, hops, reason: "nolink" };
+      if (portState(srcId, nicOf(srcId)) !== "up") return { ok: false, hops, reason: "nolink" };
       if (sameNet(dst, e.ip, e.mask)) nh = dst;
       else {
         if (!S.gw || !sameNet(S.gw, e.ip, e.mask)) return { ok: false, hops, reason: "nogw" };
@@ -450,9 +490,9 @@ export function createNet(key) {
   // --- DHCP ---
   function dhcpRequest(pcId) {
     const P = dev(pcId);
-    if (portState(pcId, "Fa0") !== "up") return { ok: false, reason: "nolink" };
+    if (portState(pcId, nicOf(pcId)) !== "up") return { ok: false, reason: "nolink" };
     // Cari antarmuka router di segmen yang sama yang punya pool cocok
-    const probe = { dev: pcId, name: "Fa0", phys: "Fa0", ip: "0.0.0.0", mask: "0.0.0.0", vlan: null };
+    const probe = { dev: pcId, name: nicOf(pcId), phys: nicOf(pcId), ip: "0.0.0.0", mask: "0.0.0.0", vlan: null };
     const seg = l2Segment(probe);
     for (const e of seg) {
       const R = dev(e.dev);
@@ -521,6 +561,22 @@ export function createNet(key) {
       emit({ type: "link" });
       return { ok: true, bad: !cableOk(l) };
     },
+    assocOf, clientsOf,
+    // Laptop: sambungkan ke SSID (seperti aplikasi PC Wireless di Packet Tracer)
+    wifiConnect(id, ssid, pass) {
+      const D = dev(id);
+      D.wifi = { ssid: ssid.trim(), pass };
+      const ap = assocOf(id);
+      if (!ap) {
+        const any = Object.values(s.devices).find((x) => x.type === "ap" && x.power && x.ssid && x.ssid === ssid.trim());
+        emit({ type: "wifi" });
+        return { ok: false, reason: any ? "auth" : "nossid" };
+      }
+      emit({ type: "wifi" });
+      return { ok: true, ap };
+    },
+    wifiDisconnect(id) { dev(id).wifi = { ssid: "", pass: "" }; emit({ type: "wifi" }); },
+    apConfig(id, cfg) { Object.assign(dev(id), cfg); emit({ type: "ap" }); },
     disconnect(d, p) {
       const l = linkAt(d, p);
       if (!l) return;
