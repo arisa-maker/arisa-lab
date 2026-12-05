@@ -186,7 +186,7 @@ arisa-lab/
 │   ├── walker.js, exitdoor.js #   Avatar berjalan & pintu keluar di dalam ruangan
 │   ├── gestures.js            #   Zoom & putar dengan mouse/touchpad
 │   ├── hardware.js, rackview.js   # Perangkat rak & port
-│   ├── netsim.js, ios.js, netconsole.js, netlab3d.js, nethw.js  # Lab & simulator Jaringan Komputer
+│   ├── netsim.js, ios.js, iosgrammar.js, netconsole.js, netlab3d.js, nethw.js  # Lab & simulator Jaringan Komputer
 │   ├── aisim.js, aiconsole.js, ailab3d.js  # Lab & AI Workbench Kecerdasan Buatan
 │   ├── cloudsim.js, console.js    # Konsol cloud simulasi untuk praktikum
 │   └── board.js, presence.js, voice.js

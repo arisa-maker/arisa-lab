@@ -26,6 +26,7 @@ Panduan ini untuk siapa pun yang mengubah virtual lab: menambah mata kuliah (div
 | `js/nethw.js` | Katalog perangkat & kabel jaringan bermerek nyata beserta gambar fisiknya (SVG) |
 | `js/netsim.js` | Simulator jaringan Jaringan Komputer (kabel, IP, routing, VLAN) |
 | `js/ios.js` | CLI ala Cisco IOS dan Command Prompt PC |
+| `js/iosgrammar.js` | Tata bahasa perintah IOS untuk Tab (melengkapi perintah) dan ? (bantuan sesuai konteks) |
 | `js/netconsole.js` | Tampilan simulator jaringan di laptop lab |
 | `js/ailab3d.js` | Perlengkapan 3D lab AI (rak klaster GPU, robot inspeksi, meja praktik) untuk `room: "ailab"` |
 | `js/aisim.js` | Mesin simulasi praktikum Kecerdasan Buatan (pencarian, CSP, ML, RL) |
