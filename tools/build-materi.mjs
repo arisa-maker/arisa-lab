@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const { COURSES } = await import(join(root, "js/courses.js"));
 
-const ROOM = { datacenter: "Ruang Data Center", classroom: "Ruang Kelas" };
+const ROOM = { datacenter: "Ruang Data Center", classroom: "Ruang Kelas", netlab: "Lab Jaringan" };
 const LABEL = "abcdefghijklmnopqrstuvwxyz";
 
 // HTML di courses.js diberi indentasi; markdown akan menganggapnya blok kode,
@@ -35,7 +35,7 @@ function coursePage(c) {
   out.push(`> ${c.description}`, "");
   out.push(`| Kode | Pengajar | Ruang 3D | Materi | Praktikum | Buka di lab |`);
   out.push(`|---|---|---|---|---|---|`);
-  out.push(`| ${c.code} | ${c.teacher} | ${ROOM[c.room || "classroom"]} | ${mods.length} | ${pracs.length} | [▶ Kelas](${SITE}#kelas-${c.id})${pracs.length ? ` · [▶ Praktikum](${SITE}#praktikum-${c.id})` : ""} |`, "");
+  out.push(`| ${c.code} | ${c.teacher} | ${ROOM[c.room || "classroom"] || c.room} | ${mods.length} | ${pracs.length} | [▶ Kelas](${SITE}#kelas-${c.id})${pracs.length ? ` · [▶ Praktikum](${SITE}#praktikum-${c.id})` : ""} |`, "");
   out.push(`Materi di virtual lab terbuka **satu per satu**: materi berikutnya terbuka setelah kuis materi sebelumnya dijawab benar.` +
     (pracs.length ? ` Setiap praktikum terbuka setelah materi yang menjadi syaratnya selesai.` : ""), "");
   out.push(`## Daftar isi`, "");
@@ -90,7 +90,7 @@ idx.push(`# Materi per mata kuliah`, "");
 idx.push(`Setiap mata kuliah adalah satu **divisi** di gedung virtual lab. Halaman di folder ini adalah salinan baca-saja dari materi di dalam lab; untuk belajar dengan urutan bertahap, kuis, dan praktikum, buka virtual lab-nya.`, "");
 idx.push(`| Kode | Mata kuliah | Ruang 3D | Materi | Praktikum | Halaman |`, `|---|---|---|:-:|:-:|---|`);
 for (const c of open)
-  idx.push(`| ${c.code} | **${c.title}** | ${ROOM[c.room || "classroom"]} | ${c.modules.length} | ${(c.practicums || []).length} | [📂 ${c.id}](${c.id}/README.md) |`);
+  idx.push(`| ${c.code} | **${c.title}** | ${ROOM[c.room || "classroom"] || c.room} | ${c.modules.length} | ${(c.practicums || []).length} | [📂 ${c.id}](${c.id}/README.md) |`);
 for (const c of soon) idx.push(`| ${c.code} | ${c.title} | – | – | – | 🔒 segera dibuka |`);
 idx.push("");
 writeFileSync(join(dir, "README.md"), idx.join("\n"));

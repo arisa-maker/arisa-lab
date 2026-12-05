@@ -22,6 +22,10 @@ Panduan ini untuk siapa pun yang mengubah virtual lab: menambah mata kuliah (div
 | `js/datacenter.js` | Ruang data center 3D (`room: "datacenter"`) |
 | `js/walker.js` | Gerak avatar sendiri di dalam kelas / data center (panah atau klik lantai) |
 | `js/gestures.js` | Gerakan mouse & touchpad (zoom, putar) untuk semua ruang 3D |
+| `js/netlab3d.js` | Perlengkapan 3D lab jaringan (rak router/switch, meja PC) untuk `room: "netlab"` |
+| `js/netsim.js` | Simulator jaringan Jaringan Komputer (kabel, IP, routing, VLAN) |
+| `js/ios.js` | CLI ala Cisco IOS dan Command Prompt PC |
+| `js/netconsole.js` | Tampilan simulator jaringan di laptop lab |
 | `js/exitdoor.js` | Pintu keluar 3D di dalam ruangan, kembali ke lorong |
 | `js/characters.js` | Karakter 3D guru dan mahasiswa (dibuat dari bentuk dasar, tanpa file model) |
 | `js/board.js` | Papan tulis di dalam ruang 3D |
@@ -47,7 +51,7 @@ Panduan ini untuk siapa pun yang mengubah virtual lab: menambah mata kuliah (div
    | `id` | ✔ | Huruf kecil dan tanda hubung, dipakai di alamat `#kelas-<id>` |
    | `title`, `code` | ✔ | Nama dan kode mata kuliah |
    | `teacher`, `color`, `description` | ✔ | Pengajar, warna pintu, deskripsi singkat |
-   | `room` |  | Ruang 3D: `"classroom"` (bawaan) atau `"datacenter"`, atau ruang baru |
+   | `room` |  | Ruang 3D: `"classroom"` (bawaan), `"datacenter"`, `"netlab"`, atau ruang baru |
    | `modules` | ✔ | Daftar materi: `title`, `say` (diucapkan guru), `body` (HTML), `quiz` (`q`, `options`, `answer`) |
    | `practicums` |  | Daftar praktikum: `title`, `after` (nomor materi syarat), `intro`, `steps` |
 

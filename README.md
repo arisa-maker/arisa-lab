@@ -63,7 +63,7 @@ Di setiap ruangan ada **guru virtual** yang menjelaskan materi dan **mahasiswa v
 
 > 💡 Aktifkan suara guru dengan tombol **🔇 Suara guru**. Bila perangkat belum punya suara Bahasa Indonesia, lab menampilkan petunjuk cara memasangnya.
 
-Tautan langsung: [Beranda](https://arisa-maker.github.io/arisa-lab/#beranda) · [Kelas Cloud Computing](https://arisa-maker.github.io/arisa-lab/#kelas-cloud-computing) · [Praktikum Cloud Computing](https://arisa-maker.github.io/arisa-lab/#praktikum-cloud-computing) · [Kelas Dasar Pemrograman](https://arisa-maker.github.io/arisa-lab/#kelas-dasar-pemrograman)
+Tautan langsung: [Beranda](https://arisa-maker.github.io/arisa-lab/#beranda) · [Kelas Cloud Computing](https://arisa-maker.github.io/arisa-lab/#kelas-cloud-computing) · [Praktikum Cloud Computing](https://arisa-maker.github.io/arisa-lab/#praktikum-cloud-computing) · [Kelas Dasar Pemrograman](https://arisa-maker.github.io/arisa-lab/#kelas-dasar-pemrograman) · [Kelas Jaringan Komputer](https://arisa-maker.github.io/arisa-lab/#kelas-jaringan-komputer)
 
 ## 🏬 Divisi & Mata Kuliah
 
@@ -71,10 +71,10 @@ Tautan langsung: [Beranda](https://arisa-maker.github.io/arisa-lab/#beranda) · 
 |---|---|---|:-:|:-:|---|
 | CC301 | **Cloud Computing** | Data center | 10 | 8 | ✅ Dibuka |
 | IF101 | **Dasar Pemrograman** | Ruang kelas | 5 | – | ✅ Dibuka |
+| JK302 | **Jaringan Komputer** | Lab jaringan | 8 | 8 | ✅ Dibuka |
 | SD201 | Struktur Data | – | – | – | 🔒 Segera |
 | BD202 | Basis Data | – | – | – | 🔒 Segera |
 | PW301 | Pemrograman Web | – | – | – | 🔒 Segera |
-| JK302 | Jaringan Komputer | – | – | – | 🔒 Segera |
 | AI401 | Kecerdasan Buatan | – | – | – | 🔒 Segera |
 
 ## 📚 Materi
@@ -120,6 +120,28 @@ Materi di bawah adalah salinan baca-saja dari isi lab, supaya bisa dilihat langs
 
 </details>
 
+<details>
+<summary><b>🌐 JK302 · Jaringan Komputer</b> (lab jaringan, simulator router & switch)</summary>
+
+<br>
+
+| No | Materi | No | Praktikum | Syarat |
+|:-:|---|:-:|---|---|
+| 1 | Konsep Jaringan & Model OSI/TCP-IP | P1 | Merangkai LAN Sederhana | Materi 2 |
+| 2 | Media & Kabel Jaringan | P2 | Konfigurasi Dasar Router | Materi 5 |
+| 3 | Ethernet & Cara Kerja Switch | P3 | Remote Akses: Telnet & SSH | Materi 5 |
+| 4 | Alamat IP & Subnetting | P4 | Routing Statis | Materi 6 |
+| 5 | Dasar Cisco IOS | P5 | Routing Dinamis OSPF | Materi 6 |
+| 6 | Routing Statis & Dinamis | P6 | VLAN & Trunk | Materi 7 |
+| 7 | VLAN & Trunking | P7 | Inter-VLAN Routing (Router-on-a-Stick) | Materi 7 |
+| 8 | Layanan Jaringan: DHCP, NAT & ACL | P8 | Layanan Jaringan: DHCP & ACL | Materi 8 |
+
+Praktikum memakai simulator jaringan di laptop lab: rangkai kabel port ke port, lalu konfigurasi router/switch lewat CLI ala Cisco IOS dan PC lewat Command Prompt.
+
+📂 [Baca materi lengkap](materi/jaringan-komputer/README.md) · ▶ [Buka kelas](https://arisa-maker.github.io/arisa-lab/#kelas-jaringan-komputer)
+
+</details>
+
 Daftar semua mata kuliah: [`materi/`](materi/README.md)
 
 ## 🗂️ Struktur Repositori
@@ -139,6 +161,7 @@ arisa-lab/
 │   ├── walker.js, exitdoor.js #   Avatar berjalan & pintu keluar di dalam ruangan
 │   ├── gestures.js            #   Zoom & putar dengan mouse/touchpad
 │   ├── hardware.js, rackview.js   # Perangkat rak & port
+│   ├── netsim.js, ios.js, netconsole.js, netlab3d.js  # Lab & simulator Jaringan Komputer
 │   ├── cloudsim.js, console.js    # Konsol cloud simulasi untuk praktikum
 │   └── board.js, presence.js, voice.js
 ├── vendor/                    # Three.js & Trystero (sudah disertakan)
