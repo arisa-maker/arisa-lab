@@ -436,8 +436,22 @@ export function createNetConsole(dialog, net, { getSteps, onClose } = {}) {
       } else if (e.key === "ArrowDown") {
         if (T.hi < T.hist.length) { T.hi++; input.value = T.hist[T.hi] || ""; }
         e.preventDefault();
-      } else if (e.key === "Tab") {
+      } else if (e.key === "Tab" || (e.key === "?" && !e.ctrlKey && !e.metaKey)) {
+        // Tab = lengkapi perintah, ? = bantuan sesuai konteks (langsung, tanpa Enter) seperti IOS
+        const t = top(T);
+        if (t.login || secretOf(T) || !t.shell.complete) { if (e.key === "Tab") e.preventDefault(); return; }
         e.preventDefault();
+        const v = input.value;
+        if (e.key === "Tab") {
+          const r = t.shell.complete(v);
+          input.value = r.line;
+          if (r.list.length) T.lines.push(promptOf(T) + v, r.list.map((x) => x.word).join("  "));
+        } else {
+          T.lines.push(promptOf(T) + v + "?", ...(t.shell.help(v) || []));
+        }
+        out.textContent = T.lines.slice(-400).join("\n");
+        out.scrollTop = out.scrollHeight;
+        input.setSelectionRange(input.value.length, input.value.length);
       }
     });
     const box = h("div", { class: "cx-term nx-term", onclick: () => input.focus() }, out, h("div", { class: "cx-term-line" }, pr, input));
@@ -471,7 +485,7 @@ export function createNetConsole(dialog, net, { getSteps, onClose } = {}) {
     win.append(body);
     if (devTab === "physical") body.append(physTab(id, ports));
     else if (devTab === "config") body.append(apForm(id));
-    else body.append(h("p", { class: "cx-muted nx-cli-hint" }, "CLI: mulai dengan ", h("code", {}, "enable"), " lalu ", h("code", {}, "configure terminal"), ". Ketik ", h("code", {}, "?"), " untuk bantuan."), terminalView(id));
+    else body.append(h("p", { class: "cx-muted nx-cli-hint" }, "CLI: mulai dengan ", h("code", {}, "enable"), " lalu ", h("code", {}, "configure terminal"), ". Ketik ", h("code", {}, "?"), " untuk bantuan, dan ", h("kbd", {}, "Tab"), " untuk melengkapi perintah."), terminalView(id));
     devPanel.append(win);
   }
   // Tab Physical: gambar perangkat sebenarnya + spesifikasi + daftar port
