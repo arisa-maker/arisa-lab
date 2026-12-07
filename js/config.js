@@ -8,6 +8,10 @@ export const CONFIG = {
   // Identitas diminta setelah materi ke-berapa selesai.
   // 0 = diminta sebelum materi pertama, 1 = materi pertama boleh tanpa identitas.
   askIdentityAfter: 1,
+  // true = praktikum ke-n baru terbuka setelah materi syaratnya (kolom "after") selesai.
+  // false = praktikum bisa langsung dikerjakan tanpa menyelesaikan materi (permintaan dosen, 7 Des 2026).
+  // Urutan antar praktikum tetap berlaku: praktikum berikutnya terbuka setelah yang sebelumnya selesai.
+  practiceNeedsMateri: false,
   // Pengenal unik aplikasi untuk fitur kenalan (P2P). Ganti bila membuat salinan situs.
   appId: "arisa-maker/virtual-lab",
   // Kontak dosen yang tampil di meja resepsionis lobi.

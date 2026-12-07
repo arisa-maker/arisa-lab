@@ -755,7 +755,9 @@ async function renderLab(courseId, mode = "materi") {
 }
 
 // ---------- Sesi praktikum ----------
-function startPractice(course, materiDone) {
+function startPractice(course, materiProgress) {
+  // Bila praktikum tidak mensyaratkan materi, anggap semua materi sudah terpenuhi.
+  const materiDone = CONFIG.practiceNeedsMateri ? materiProgress : Infinity;
   const P = course.practicums;
   const { cloud, con } = getCloud(course);
   const pkey = `vl-prak-${course.id}`;

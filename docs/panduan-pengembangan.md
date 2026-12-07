@@ -64,7 +64,7 @@ Panduan ini untuk siapa pun yang mengubah virtual lab: menambah mata kuliah (div
    | `teacher`, `color`, `description` | ✔ | Pengajar, warna pintu, deskripsi singkat |
    | `room` |  | Ruang 3D: `"classroom"` (bawaan), `"datacenter"`, `"netlab"`, `"ailab"`, `"dsalab"`, atau ruang baru |
    | `modules` | ✔ | Daftar materi: `title`, `say` (diucapkan guru), `body` (HTML), `quiz` (`q`, `options`, `answer`) |
-   | `practicums` |  | Daftar praktikum: `title`, `after` (nomor materi syarat), `intro`, `steps` |
+   | `practicums` |  | Daftar praktikum: `title`, `after` (nomor materi syarat, hanya berlaku bila `practiceNeedsMateri: true` di `js/config.js`), `intro`, `steps` |
 
 4. Jalankan `node tools/build-materi.mjs` agar folder `materi/` ikut diperbarui.
 5. Coba di lokal (lihat README), lalu commit dan push.
