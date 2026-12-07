@@ -11,7 +11,7 @@ Lapisan permainan di atas virtual lab agar praktikum terasa seperti game simulas
 | **Dialog klien (NPC)** | Saat membuka tiket baru, klien menyampaikan masalahnya; mahasiswa menekan **Terima tiket** |
 | **Laporan tiket** | Saat semua langkah selesai: 1–3 bintang, komentar klien, upah + bonus, XP. Naik level memunculkan dialog sendiri |
 | **Bintang di daftar praktikum** | Nilai bintang tiap praktikum ditampilkan di bawah judulnya |
-| **Tiket servis harian** (Cloud Computing, setelah Materi 3) | Mini-game diagnosa di panel praktikum, bisa diulang tanpa batas |
+| **Tiket servis harian** (Cloud Computing; setelah Materi 3 hanya bila `practiceNeedsMateri: true`) | Mini-game diagnosa di panel praktikum, bisa diulang tanpa batas |
 
 ## Aturan hadiah
 

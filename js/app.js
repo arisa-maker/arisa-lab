@@ -755,7 +755,9 @@ async function renderLab(courseId, mode = "materi") {
 }
 
 // ---------- Sesi praktikum ----------
-function startPractice(course, materiDone) {
+function startPractice(course, materiProgress) {
+  // Bila praktikum tidak mensyaratkan materi, anggap semua materi sudah terpenuhi.
+  const materiDone = CONFIG.practiceNeedsMateri ? materiProgress : Infinity;
   const P = course.practicums;
   const { cloud, con } = getCloud(course);
   const pkey = `vl-prak-${course.id}`;
@@ -954,6 +956,7 @@ $("#rack-close").addEventListener("click", () => ($("#rack-card").hidden = true)
 // ---------- Router ----------
 function route() {
   window.speechSynthesis?.cancel();
+  diag.close();
   if ($("#console").open) $("#console").close();
   for (const d of ["#netconsole", "#aiconsole", "#dsaconsole"]) if ($(d).open) $(d).close();
   const m = location.hash.match(/^#(kelas|praktikum)-([\w-]+)/);
