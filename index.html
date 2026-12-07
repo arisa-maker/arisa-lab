@@ -59,12 +59,15 @@
       <button id="voice" class="pill" aria-pressed="false"></button>
     </div>
     <div class="lab-grid">
-      <aside class="side">
+      <button id="side-tab" class="side-tab" aria-controls="side" aria-expanded="false"><span>📋</span><b id="side-tab-text">Daftar</b></button>
+      <aside class="side" id="side">
         <section class="modules card">
           <div class="progress"><div class="bar"><i id="progress-bar"></i></div><small id="progress-text"></small></div>
           <ol id="module-list"></ol>
         </section>
-        <section class="classmates card" aria-labelledby="mates-title">
+        <!-- Kolom "Teman sekelas" disembunyikan atas permintaan dosen (7 Des 2026). Kehadiran
+             teman tetap tampil sebagai avatar di ruang 3D; hapus atribut hidden untuk memunculkannya lagi. -->
+        <section class="classmates card" aria-labelledby="mates-title" hidden>
           <h3 id="mates-title">Teman sekelas <span id="mates-count" class="count">0</span></h3>
           <p id="mates-status" class="status"></p>
           <button id="join-mates" class="primary small" hidden>Isi nama untuk kenalan</button>

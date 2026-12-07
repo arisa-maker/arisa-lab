@@ -892,6 +892,37 @@ function startPractice(course, materiProgress) {
   show();
 }
 
+// ---------- Panel daftar materi/praktikum yang tersembunyi otomatis ----------
+// Panel muncul saat tab di tepi kiri disentuh/diarahkan mouse, dan tersembunyi lagi
+// saat mouse keluar, setelah memilih item, atau saat mengetuk di luar panel.
+{
+  const grid = $(".lab-grid"), side = $("#side"), tab = $("#side-tab");
+  let hideTimer = 0;
+  const setOpen = (on) => {
+    clearTimeout(hideTimer);
+    grid.classList.toggle("side-open", on);
+    tab.setAttribute("aria-expanded", String(on));
+  };
+  const hideSoon = (ms = 450) => { clearTimeout(hideTimer); hideTimer = setTimeout(() => setOpen(false), ms); };
+  const hover = window.matchMedia("(hover: hover)").matches;
+  tab.addEventListener("click", () => setOpen(!grid.classList.contains("side-open")));
+  if (hover) {
+    tab.addEventListener("mouseenter", () => setOpen(true));
+    side.addEventListener("mouseenter", () => clearTimeout(hideTimer));
+    side.addEventListener("mouseleave", () => hideSoon());
+    tab.addEventListener("mouseleave", () => hideSoon(700));
+  }
+  // capture: daftar digambar ulang saat item diklik, jadi periksa sebelum tombolnya terlepas dari DOM
+  side.addEventListener("click", (e) => { if (e.target.closest("#module-list button")) hideSoon(250); }, true);
+  document.addEventListener("pointerdown", (e) => {
+    if (grid.classList.contains("side-open") && !side.contains(e.target) && !tab.contains(e.target)) setOpen(false);
+  });
+  // Label tab mengikuti teks progres, mis. "1/8 praktikum selesai".
+  const sync = () => { $("#side-tab-text").textContent = $("#progress-text").textContent || "Daftar"; };
+  new MutationObserver(sync).observe($("#progress-text"), { childList: true, characterData: true, subtree: true });
+  window.addEventListener("hashchange", () => setOpen(false));
+}
+
 // ---------- Papan tulis: halaman & tampilan ----------
 let boardPage = 0, boardPages = 1;
 function setupPager(n) {
