@@ -50,6 +50,8 @@ Di setiap ruangan ada **guru virtual** yang menjelaskan materi dan **mahasiswa v
 | 🖥️ **Ruang data center** | Rak compute, storage, jaringan inti (spine), controller, dan pendingin CRAC dengan aliran udara |
 | 🔌 **Rak & port nyata** | Perangkat bermerek dengan port RJ45/SFP/QSFP; kabel bisa dicabut dan dipasang saat praktikum |
 | 💻 **Praktikum di laptop 3D** | Konsol cloud simulasi (IAM, VPC, EC2, S3, Auto Scaling) yang dicek otomatis langkah demi langkah |
+| 🎮 **Mode game** | HUD kredit, jam shift, XP & level karier, bintang reputasi; setiap praktikum jadi **tiket kerja** dari klien (NPC) dengan langkah demi langkah dan nilai 1–3 bintang |
+| 🧰 **Tiket servis harian** | Mini-game diagnosa data center dengan alat ukur interaktif (power meter fiber, termometer inframerah, multimeter PDU), kasus acak dan bisa diulang |
 | 👋 **Kenalan** | Pengunjung di kelas yang sama bisa saling menyapa (P2P, tanpa server; email tidak dibagikan) |
 
 ## 🚀 Cara Menggunakan
@@ -210,6 +212,7 @@ arisa-lab/
 │   ├── walker.js, exitdoor.js #   Avatar berjalan & pintu keluar di dalam ruangan
 │   ├── gestures.js            #   Zoom & putar dengan mouse/touchpad
 │   ├── hardware.js, rackview.js   # Perangkat rak & port
+│   ├── game.js, gamedata.js, diag.js  # Mode game: HUD, tiket klien, hadiah, mini-game diagnosa
 │   ├── netsim.js, ios.js, iosgrammar.js, netconsole.js, netlab3d.js, nethw.js  # Lab & simulator Jaringan Komputer
 │   ├── aisim.js, aiconsole.js, ailab3d.js  # Lab & AI Workbench Kecerdasan Buatan
 │   ├── dsasim.js, dsaconsole.js, dsalab3d.js  # Lab & DSA Workbench Struktur Data
