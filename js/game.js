@@ -115,7 +115,11 @@ export function createGame({ toast = () => {}, speak = () => {} } = {}) {
     st.xp += xp;
     save();
     renderHud();
-    if (quiet) return;
+    if (quiet) {
+      const L = levelOf(st.xp);
+      if (L.level > before) setTimeout(() => levelUp(L), 700);
+      return;
+    }
     if (kredit) floatText(`+${rp(kredit)}`, ".gh-money");
     if (xp) floatText(`+${xp} XP`, ".gh-lvl");
     play("coin");
@@ -339,7 +343,7 @@ export function createGame({ toast = () => {}, speak = () => {} } = {}) {
       if (!same) npc.hidden = true;
       renderTicket();
       const t = st.tickets[key];
-      if (open && !t?.accepted && !t?.done && !same) setTimeout(() => active?.key === key && showNpc(), 900);
+      if (open && !t?.accepted && !t?.done && !same) setTimeout(() => active?.key === key && !st.tickets[key]?.accepted && !st.tickets[key]?.done && showNpc(), 900);
     },
     updateTicket(steps) {
       if (!active) return;
@@ -347,16 +351,19 @@ export function createGame({ toast = () => {}, speak = () => {} } = {}) {
       active.steps = steps;
       const n = steps.filter((s) => s.done).length;
       const t = st.tickets[active.key];
-      if (n > before && t && !t.done) {
+      if (n > before && !t?.done) {
         // Langkah selesai walau tiket belum diterima resmi: anggap diterima.
-        t.accepted = true;
-        play("step");
-        reward({ xp: 5, quiet: true });
-        floatText("+5 XP", ".gh-lvl");
-      } else if (n > before && !t) {
-        st.tickets[active.key] = { spent: 0, accepted: true };
+        const tk = (st.tickets[active.key] ||= { spent: 0 });
+        tk.accepted = true;
         npc.hidden = true;
         play("step");
+        // XP langkah hanya untuk langkah yang belum pernah dihadiahi (cabut-pasang ulang tidak menambah XP).
+        const fresh = n - (tk.best || 0);
+        if (fresh > 0) {
+          tk.best = n;
+          reward({ xp: 5 * fresh, quiet: true });
+          floatText(`+${5 * fresh} XP`, ".gh-lvl");
+        } else save();
       }
       renderTicket();
     },
@@ -387,6 +394,6 @@ export function createGame({ toast = () => {}, speak = () => {} } = {}) {
       renderTicket();
     },
     closeTicket() { active = null; npc.hidden = true; clearInterval(npc._t); renderTicket(); },
-    recordJob(job) { st.jobs.push(job); if (st.jobs.length > 60) st.jobs.shift(); save(); renderHud(); },
+    recordJob(job) { st.jobCount = (st.jobCount ?? st.jobs.length) + 1; st.jobs.push(job); if (st.jobs.length > 60) st.jobs.shift(); save(); renderHud(); },
   };
 }

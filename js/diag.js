@@ -196,11 +196,12 @@ export function createDiag(game, { toast = () => {}, speak = () => {} } = {}) {
   document.body.appendChild(dlg);
 
   let c = null, S = null, timer = 0;
+  const cur = () => c;
   const TARGET = 180; // detik untuk tetap 3 bintang
 
   function newCase(force) {
     const st = game.state();
-    const n = (st.jobs?.length || 0) + 1;
+    const n = (st.jobCount ?? st.jobs?.length ?? 0) + 1;
     const type = MAKERS[force] ? force : pick(Object.keys(MAKERS));
     c = MAKERS[type]();
     c.code = `DG-${String(100 + n).padStart(3, "0")}`;
@@ -232,6 +233,7 @@ export function createDiag(game, { toast = () => {}, speak = () => {} } = {}) {
   }
 
   function measure(p) {
+    if (S.verified) return; // tiket sudah selesai: jangan bayar dua kali
     if (!S.accepted) { toast("Terima tiketnya dulu."); return; }
     if (S.mode === "OFF") { S.display = "OFF"; S.msg = "Alat masih mati. Putar kenopnya dulu."; game.play("bad"); return render(); }
     if (c.type === "fiber" && S.mode !== p.mode) { S.display = "Err λ"; S.msg = `Panjang gelombang salah. ${c.tip}`; game.play("bad"); return render(); }
@@ -242,7 +244,7 @@ export function createDiag(game, { toast = () => {}, speak = () => {} } = {}) {
     S.display = p.show(v);
     const ok = inRange(p, v);
     S.msg = `${p.id}: ${p.show(v)} ${p.unit} (Skema ${p.normalText})${ok ? "" : " ⚠ di luar batas!"}`;
-    if (S.repaired && isBadTarget(p) && ok) S.verified = true;
+    if (S.repaired && p.id === S.marked && ok) S.verified = true;
     game.play("click");
     render();
     if (S.verified) finish();
@@ -251,8 +253,8 @@ export function createDiag(game, { toast = () => {}, speak = () => {} } = {}) {
   function mark() {
     const p = c.points.find((q) => q.id === S.sel);
     if (!p) return;
-    if (!(p.id in S.measured)) { toast("Ukur dulu titik itu sebelum menandainya."); return; }
-    if (isBadTarget(p) && !inRange(p, S.measured[p.id]) || (c.markRack && isBadTarget(p))) {
+    if (Object.keys(S.measured).length < c.points.length) { toast("Ukur dulu semua titik uji sebelum menandai yang rusak."); return; }
+    if (isBadTarget(p) && !inRange(p, S.measured[p.id])) {
       S.marked = p.id;
       S.msg = `✅ Benar, ${c.markRack ? `rak ${p.rack}` : p.label} bermasalah. Sekarang pilih perbaikannya.`;
       game.play("step");
@@ -284,15 +286,17 @@ export function createDiag(game, { toast = () => {}, speak = () => {} } = {}) {
 
   function finish() {
     clearInterval(timer);
+    // Salin kasus yang selesai agar tidak tertimpa bila tiket baru dibuka selama jeda.
+    const c0 = c, S0 = S;
     const stars = starsNow();
     const base = 100000, bonus = (stars - 1) * 40000, xp = 30 + stars * 10;
     game.recordJob({ code: c.code, type: c.type, stars, at: Date.now() });
     setTimeout(() => {
-      dlg.close();
+      if (dlg.open && cur() === c0) dlg.close();
       game.report({
-        code: c.code, title: c.title, stars,
-        note: `<b>Pelajaran:</b> ${c.lesson}<br>${c.client.who}: “${stars === 3 ? "Cepat dan tepat sasaran. Mantap!" : "Beres, terima kasih. Lain kali lebih teliti ya."}”`,
-        rows: [["Upah servis", game.rp(base)], [`Bonus ${"★".repeat(stars)}${"☆".repeat(3 - stars)}`, game.rp(bonus)], ["Salah tandai / salah perbaikan", `${S.wrongMark} / ${S.wrongFix}`], ["Waktu", `${Math.floor(S.spent / 60)}:${String(S.spent % 60).padStart(2, "0")}`]],
+        code: c0.code, title: c0.title, stars,
+        note: `<b>Pelajaran:</b> ${c0.lesson}<br>${c0.client.who}: “${stars === 3 ? "Cepat dan tepat sasaran. Mantap!" : "Beres, terima kasih. Lain kali lebih teliti ya."}”`,
+        rows: [["Upah servis", game.rp(base)], [`Bonus ${"★".repeat(stars)}${"☆".repeat(3 - stars)}`, game.rp(bonus)], ["Salah tandai / salah perbaikan", `${S0.wrongMark} / ${S0.wrongFix}`], ["Waktu", `${Math.floor(S0.spent / 60)}:${String(S0.spent % 60).padStart(2, "0")}`]],
         kredit: base + bonus, xp,
       });
     }, 900);
@@ -326,7 +330,7 @@ export function createDiag(game, { toast = () => {}, speak = () => {} } = {}) {
             }).join("")}
             </tbody></table>
             <small class="dg-hint">[Ketuk] baris untuk memilih, lalu tandai.</small>
-            <button class="dg-mark" ${!S.sel || S.marked || !S.accepted ? "disabled" : ""}>🚩 Tandai Rusak${S.sel ? ` (${S.sel})` : ""}</button>
+            <button class="dg-mark" ${!S.sel || S.marked || !S.accepted || Object.keys(S.measured).length < c.points.length ? "disabled" : ""}>🚩 Tandai Rusak${S.sel ? ` (${S.sel})` : ""}</button>
           </div>
         </aside>
         <section class="dg-main">
@@ -390,6 +394,7 @@ export function createDiag(game, { toast = () => {}, speak = () => {} } = {}) {
       }, 1000);
     },
     // Kasus yang sedang berjalan (untuk ringkasan di panel)
+    close() { if (dlg.open) dlg.close(); },
     current() { return c && !S.verified ? { code: c.code, title: c.title } : null; },
     abandon() { c = null; },
   };

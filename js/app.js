@@ -956,6 +956,7 @@ $("#rack-close").addEventListener("click", () => ($("#rack-card").hidden = true)
 // ---------- Router ----------
 function route() {
   window.speechSynthesis?.cancel();
+  diag.close();
   if ($("#console").open) $("#console").close();
   for (const d of ["#netconsole", "#aiconsole", "#dsaconsole"]) if ($(d).open) $(d).close();
   const m = location.hash.match(/^#(kelas|praktikum)-([\w-]+)/);
