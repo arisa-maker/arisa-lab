@@ -39,6 +39,9 @@ Panduan ini untuk siapa pun yang mengubah virtual lab: menambah mata kuliah (div
 | `js/board.js` | Papan tulis di dalam ruang 3D |
 | `js/hardware.js` | Perangkat rak, port, dan analisis kabel |
 | `js/rackview.js` | Dialog tampilan depan rak (port bisa dicabut/pasang) |
+| `js/game.js` | Mode game: HUD (kredit, jam shift, XP/level, reputasi), kartu tiket, dialog klien (NPC), laporan bintang |
+| `js/gamedata.js` | Data cerita game: klien per praktikum, jenjang level, label reputasi |
+| `js/diag.js` | Tiket servis harian: mini-game diagnosa dengan alat ukur (fiber, suhu, listrik) |
 | `js/cloudsim.js` | Logika konsol cloud simulasi untuk praktikum |
 | `js/console.js` | Tampilan konsol cloud simulasi di laptop |
 | `js/presence.js` | Fitur kenalan antar pengunjung (P2P lewat Trystero, tanpa server) |
@@ -86,3 +89,7 @@ Ruang 3D adalah modul yang mengekspor fungsi pembuat, seperti `createClassroom` 
 - `main` selalu siap terbit: setiap push ke `main` langsung menerbitkan situs.
 - Kerjakan perubahan besar di branch sendiri, lalu gabungkan lewat pull request.
 - Jangan edit `materi/*/README.md` dengan tangan; ubah `js/courses.js` lalu jalankan skrip pembuatnya.
+
+## Mode game
+
+Lihat [mode-game.md](mode-game.md) untuk aturan hadiah, bintang, dan cara menambah klien atau kasus diagnosa.

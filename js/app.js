@@ -15,6 +15,8 @@ import { createDsa } from "./dsasim.js";
 import { createDsaConsole } from "./dsaconsole.js";
 import { createRackView } from "./rackview.js";
 import { rackSummary } from "./hardware.js";
+import { createGame, starsText } from "./game.js";
+import { createDiag } from "./diag.js";
 
 const rackView = createRackView(document.querySelector("#rackview"));
 function openRackView(course, rackId) {
@@ -41,6 +43,12 @@ function toast(text, ms = 4500) {
   $("#toasts").appendChild(t);
   setTimeout(() => t.remove(), ms);
 }
+
+// ---------- Mode game (HUD, tiket, hadiah) ----------
+const game = createGame({ toast, speak: (t) => room && speak(t, room) });
+const diag = createDiag(game, { toast, speak: (t) => room && speak(t, room) });
+// Untuk uji/debug dari konsol browser, mis. vlGame.diag.open("thermal")
+window.vlGame = { game, diag };
 
 // ---------- Identitas ----------
 const getUser = () => store.get("vl-user", null);
@@ -576,6 +584,9 @@ async function renderLab(courseId, mode = "materi") {
   const key = `vl-progress-${course.id}`;
   let done = store.get(key, 0);
   let current = Math.min(done, course.modules.length - 1);
+  game.closeTicket();
+  game.enterLab(course, { materiDone: done, pdone: hasPractice ? store.get(`vl-prak-${course.id}`, 0) : 0 });
+  let wrongTries = 0;
 
   function renderList() {
     const ol = $("#module-list");
@@ -609,6 +620,7 @@ async function renderLab(courseId, mode = "materi") {
     room.raiseHand(false);
     $("#module-num").textContent = `Materi ${current + 1} dari ${course.modules.length}`;
     $("#module-title").textContent = m.title;
+    wrongTries = 0;
     renderQuiz(m);
     speak(m.say, room);
     $("#panel").scrollTop = 0;
@@ -694,6 +706,7 @@ async function renderLab(courseId, mode = "materi") {
       if (passed && i === m.quiz.answer) b.className = "right";
       b.addEventListener("click", async () => {
         if (i !== m.quiz.answer) {
+          if (b.className !== "wrong" && current >= done) { wrongTries++; game.play("bad"); }
           b.className = "wrong";
           fb.textContent = "Belum tepat. Coba baca lagi materinya, lalu pilih jawaban lain.";
           speak("Hmm, belum tepat. Coba perhatikan lagi penjelasannya.", room);
@@ -712,6 +725,7 @@ async function renderLab(courseId, mode = "materi") {
               return;
             }
           }
+          game.quizPassed(course, current, wrongTries);
           done = current + 1;
           store.set(key, done);
           refreshRacks();
@@ -759,7 +773,8 @@ function startPractice(course, materiDone) {
       const li = document.createElement("li");
       li.className = `${state}${i === pcur ? " active" : ""}`;
       const why = state === "locked" ? (materiDone < p.after ? `Setelah Materi ${p.after}` : "Selesaikan praktikum sebelumnya") : "";
-      li.innerHTML = `<button><span class="num">${state === "done" ? "✓" : state === "locked" ? "🔒" : i + 1}</span><span><span class="t"></span>${why ? `<small class="why">${why}</small>` : ""}</span></button>`;
+      const stars = game.starsOf(course, i);
+      li.innerHTML = `<button><span class="num">${state === "done" ? "✓" : state === "locked" ? "🔒" : i + 1}</span><span><span class="t"></span>${why ? `<small class="why">${why}</small>` : ""}${stars ? `<small class="stars">${starsText(stars)}</small>` : ""}</span></button>`;
       li.querySelector(".t").textContent = p.title;
       li.querySelector("button").addEventListener("click", () => { pcur = i; show(); });
       ol.appendChild(li);
@@ -785,11 +800,16 @@ function startPractice(course, materiDone) {
       <ol class="steps">${steps.map((s, i) => `<li class="${s.done ? "done" : ""}"><span class="tick">${s.done ? "✓" : i + 1}</span><span>${s.text}</span></li>`).join("")}</ol>
       <button id="open-laptop" class="primary">💻 Buka laptop</button>
       <p class="feedback"></p>
+      ${course.room === "datacenter" ? `<div class="diag-entry"><h4>🔧 Tiket servis harian</h4>
+        <p>Diagnosa kerusakan di data center dengan alat ukur: power meter fiber, termometer inframerah, atau multimeter PDU. Kasusnya acak, bisa dimainkan berulang untuk menambah kredit, XP, dan reputasi.</p>
+        ${materiDone >= 3 ? `<button id="open-diag" class="primary">🧰 ${diag.current() ? `Lanjutkan tiket #${diag.current().code}` : "Ambil tiket servis"}</button>` : `<p class="locked-note">🔒 Terbuka setelah Materi 3.</p>`}</div>` : ""}
       <details class="reset"><summary>Ulangi praktikum dari awal</summary>
         <p>${course.resetText || "Semua rak dimatikan dan semua yang sudah kamu buat di konsol dihapus."}</p>
         <button id="reset-lab" class="pill small">Ya, reset lab</button></details>`;
     box.querySelector(".intro").innerHTML = p.intro;
     box.querySelector("#open-laptop").onclick = openLaptop;
+    const od = box.querySelector("#open-diag");
+    if (od) od.onclick = () => diag.open();
     box.querySelector("#reset-lab").onclick = () => {
       cloud.reset();
       pdone = 0;
@@ -811,11 +831,13 @@ function startPractice(course, materiDone) {
     if (!isOpen(pcur)) return;
     const steps = stepsOf(pcur);
     const n = steps.filter((s) => s.done).length;
+    game.updateTicket(steps);
     if (lastDone >= 0 && n > lastDone && n < steps.length) speak(`Bagus, langkah ${n} selesai.`, room);
     lastDone = n;
     if (n === steps.length && pcur === pdone) {
       pdone = pcur + 1;
       store.set(pkey, pdone);
+      game.completeTicket(course, pcur);
       room.cheer();
       const u = getUser();
       speak(pcur + 1 < P.length ? `Hebat${u ? ", " + u.name : ""}! Praktikum ${pcur + 1} selesai.` : `Luar biasa${u ? ", " + u.name : ""}! Semua praktikum sudah kamu selesaikan.`, room);
@@ -836,6 +858,7 @@ function startPractice(course, materiDone) {
   function show() {
     const p = P[pcur];
     lastDone = isOpen(pcur) ? stepsOf(pcur).filter((s) => s.done).length : -1;
+    game.openTicket(course, pcur, { steps: stepsOf(pcur), open: isOpen(pcur) });
     renderList();
     renderPanel();
     const pages = room.setBoardContent({
@@ -940,7 +963,7 @@ function route() {
     return;
   }
   if (m) renderLab(m[2], m[1] === "praktikum" ? "practice" : "materi");
-  else { leavePresence(); currentCourse = null; renderHome(); }
+  else { leavePresence(); currentCourse = null; game.leaveLab(); renderHome(); }
 }
 window.addEventListener("hashchange", route);
 document.title = CONFIG.siteTitle;
