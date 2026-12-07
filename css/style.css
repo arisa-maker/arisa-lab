@@ -967,3 +967,27 @@ input::placeholder, textarea::placeholder { color: #94a3b8 !important; -webkit-t
   .gh-money { grid-column: 2 / 4; }
   .gh-rep .gh-stars { font-size: .85rem; }
 }
+
+/* ---------- Kolom kiri: daftar materi/praktikum tersembunyi otomatis (7 Des 2026) ---------- */
+.lab-grid { position: relative; grid-template-columns: minmax(0, 1fr) 330px; padding-left: 44px; }
+.side {
+  position: absolute; z-index: 15; left: 44px; top: 0; bottom: 20px; width: 290px;
+  transform: translateX(calc(-100% - 60px)); opacity: 0; pointer-events: none;
+  transition: transform .28s ease, opacity .2s ease;
+}
+.side .modules { max-height: none; flex: 1; box-shadow: 0 18px 40px rgba(15,23,42,.25); }
+.lab-grid.side-open .side { transform: none; opacity: 1; pointer-events: auto; }
+.side-tab {
+  position: absolute; z-index: 16; left: 8px; top: 0; width: 30px; min-height: 150px;
+  display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 0;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text);
+  box-shadow: 0 4px 12px rgba(15,23,42,.12); font-size: .78rem;
+}
+.side-tab b { writing-mode: vertical-rl; transform: rotate(180deg); font-weight: 600; white-space: nowrap; }
+.lab-grid.side-open .side-tab { background: var(--accent); color: #fff; border-color: var(--accent); }
+@media (max-width: 960px) {
+  .lab-grid { padding-left: 16px; grid-template-columns: 1fr; }
+  .side { position: fixed; left: 0; top: var(--top); bottom: 0; width: min(320px, 86vw); padding: 10px; background: var(--bg); box-shadow: 0 0 40px rgba(15,23,42,.3); }
+  .side .modules { box-shadow: none; }
+  .side-tab { position: fixed; left: 0; top: auto; bottom: 90px; border-radius: 0 10px 10px 0; border-left: 0; min-height: 120px; }
+}
