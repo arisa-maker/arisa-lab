@@ -21,6 +21,7 @@ export const CONFIG = {
     name: "Arisa Olivia Putri",
     email: "arisa@jgu.ac.id",
     hours: "Senin–Jumat, 09.00–17.00",
-    appointmentUrl: "https://sites.google.com/jgu.ac.id/arisaolivia/appointment",
+    // Halaman jadwal Google Calendar, sama dengan yang tampil di aresearch.my.id (bagian Office).
+    appointmentUrl: "https://calendar.google.com/calendar/appointments/schedules/AcZssZ1UZSBES339GRs4AzbJeYx8IlcHCQiNnBVDjUHGGlpgrGGZWYceEJYCnAaSLIleqr6nQBUJDMiU",
   },
 };
