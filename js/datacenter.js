@@ -927,7 +927,7 @@ export function createDataCenter(container, { onRackClick, onLaptopClick, onExit
   scene.add(lapTag);
 
   // ---------- Guru & mahasiswa ----------
-  const teacher = makeCharacter({ skin: SKIN[0], shirt: 0x2f6fde, hair: 0x3a3f58, pants: 0x222831, hijab: true, scale: 1.08 });
+  const teacher = makeCharacter({ skin: SKIN[0], shirt: 0x2f6fde, hair: 0x3a3f58, pants: 0x222831, hijab: true, outfit: "blazer", glasses: true, scale: 1.08 });
   const HOME = { pos: new THREE.Vector3(-3.1, 0, -5.5), rot: 0.5 };
   teacher.position.copy(HOME.pos);
   teacher.rotation.y = HOME.rot;
@@ -1283,10 +1283,10 @@ export function createDataCenter(container, { onRackClick, onLaptopClick, onExit
       u.head.rotation.y = Math.sin(t * 0.6 + u.phase) * 0.25;
       u.head.rotation.x = Math.sin(t * 0.9 + u.phase) * 0.08;
       const raise = (i === handUp && !seat.person) || cheering || waving;
-      u.arms[1].rotation.z += ((raise ? -2.9 : 0.12) - u.arms[1].rotation.z) * 0.15;
+      u.arms[1].rotation.z += ((raise ? 2.75 : 0.12) - u.arms[1].rotation.z) * 0.15;
       const wiggle = waving ? Math.sin(t * 10) * 0.35 : i === handUp ? Math.sin(t * 6) * 0.15 : 0;
       u.arms[1].rotation.x += (wiggle - u.arms[1].rotation.x) * 0.3;
-      u.arms[0].rotation.z += ((cheering ? 2.9 : -0.12) - u.arms[0].rotation.z) * 0.15;
+      u.arms[0].rotation.z += ((cheering ? -2.75 : -0.12) - u.arms[0].rotation.z) * 0.15;
     });
 
     gest.apply(camera, baseFov);

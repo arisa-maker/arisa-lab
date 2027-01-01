@@ -377,7 +377,7 @@ export function createBuilding(container, courses, { onNearDoor, onNearSpot, onE
   const chairBack = box(0.5, 0.6, 0.08, blackMat);
   chairBack.position.set(-0.6, 0.8, -1.12);
   recep.add(chairBack);
-  const receptionist = makeCharacter({ skin: SKIN[1], shirt: 0x0f766e, hair: HIJAB[3], hijab: true, scale: 1 });
+  const receptionist = makeCharacter({ skin: SKIN[1], shirt: 0x0f766e, hair: HIJAB[3], hijab: true, outfit: "blazer", glasses: false, scale: 1 });
   receptionist.position.set(0.2, 0, -0.85);
   recep.add(receptionist);
   const recepTag = makeNameTag("Resepsionis · klik untuk kontak", { bg: "rgba(17,24,39,.88)" });
