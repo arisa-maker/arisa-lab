@@ -167,6 +167,10 @@ export const COURSES = [
     modules: [
       {
         title: "Konsep Cloud Computing",
+        videos: [
+          { id: "Omm7SUrwGys", title: "1.1 Pengenalan Cloud Computing", len: "1:29" },
+          { id: "bS15oyaZZwg", title: "1.3 Memilih Layanan Cloud", len: "1:04" },
+        ],
         rack: "overview",
         say:
           "Selamat datang di ruang data center virtual! Di kelas ini kita belajar cloud computing dengan contoh layanan Amazon Web Services, atau AWS. Semua layanan itu berjalan di ruangan seperti ini.",
@@ -188,6 +192,9 @@ export const COURSES = [
       },
       {
         title: "Ekonomi Cloud & Penagihan",
+        videos: [
+          { id: "NSmIBQT0Kvo", title: "1.2 Menghitung Biaya Sewa Server", len: "1:15" },
+        ],
         rack: null,
         say:
           "Di cloud, kita membayar seperti listrik: sesuai pemakaian. Mari kita lihat cara AWS menghitung biaya dan cara menghematnya.",
@@ -209,6 +216,10 @@ export const COURSES = [
       },
       {
         title: "Infrastruktur Global AWS",
+        videos: [
+          { id: "Ykie8IjMbiQ", title: "3.1 Arsitektur dan Infrastruktur Cloud", len: "1:34" },
+          { id: "fHkoSLXfa5w", title: "3.2 Menghitung PUE dan Beban Jaringan", len: "1:12" },
+        ],
         rack: "support",
         say:
           "Ruangan tempat kita berdiri adalah satu data center. Beberapa data center membentuk Availability Zone, dan beberapa Availability Zone membentuk satu Region.",
@@ -230,6 +241,9 @@ export const COURSES = [
       },
       {
         title: "Keamanan Cloud & IAM",
+        videos: [
+          { id: "PH-035U6kxg", title: "3.4 Enkripsi Data", len: "0:59" },
+        ],
         rack: "controller",
         say:
           "Keamanan di cloud adalah tanggung jawab bersama. AWS menjaga ruangan dan perangkat keras ini, sedangkan kita menjaga data dan akun kita sendiri.",
@@ -253,6 +267,9 @@ export const COURSES = [
       },
       {
         title: "Jaringan: VPC & Security Group",
+        videos: [
+          { id: "wnPlg20xOjU", title: "3.3 Jaringan dan Keamanan Cloud", len: "1:35" },
+        ],
         rack: "network",
         say:
           "Rak oranye ini menghubungkan semua rak dan menjadi pintu ke internet. Di AWS, kita membuat jaringan pribadi sendiri di atasnya, namanya VPC.",
@@ -274,6 +291,17 @@ export const COURSES = [
       },
       {
         title: "Compute: Amazon EC2",
+        videos: [
+          { id: "3C4nUvXe4uw", title: "2.1 Virtualisasi dan Kontainer", len: "1:42" },
+          { id: "__GwAlDcIUc", title: "2.2 Menghitung VM dan Kontainer", len: "1:06" },
+          { id: "9iggOgmUwVM", title: "2.3 Docker Langkah demi Langkah", len: "0:55" },
+          { id: "Ep46lc2XBnk", title: "7.1 Kubernetes", len: "1:22" },
+          { id: "9ctUvEZxick", title: "7.2 Menghitung Pod dan etcd", len: "0:54" },
+          { id: "oq8Vf5VcWsI", title: "7.3 Deployment dan Service", len: "0:56" },
+          { id: "DTIyyYn2ttE", title: "10.1 Serverless dan Cloud-Native", len: "1:44" },
+          { id: "Hc7cDAqmfzE", title: "10.2 Menghitung Salinan dan Biaya Fungsi", len: "1:10" },
+          { id: "QHiKLGSsFMA", title: "10.3 Menulis Fungsi Pertama", len: "0:59" },
+        ],
         rack: "compute",
         say:
           "Ini rak compute. Setiap kali kalian meluncurkan instans EC2, hypervisor di salah satu server ini menyalakan sebuah mesin virtual untuk kalian.",
@@ -295,6 +323,10 @@ export const COURSES = [
       },
       {
         title: "Storage: EBS, S3, EFS",
+        videos: [
+          { id: "soPMYYqBvU0", title: "4.1 Penyimpanan Cloud", len: "1:30" },
+          { id: "4D9iGOEZGqM", title: "4.2 Menghitung Blok, Salinan, dan Biaya", len: "1:11" },
+        ],
         rack: "storage",
         say:
           "Rak hijau ini menyimpan data. Di AWS ada beberapa jenis penyimpanan, dan masing-masing cocok untuk kebutuhan yang berbeda.",
@@ -314,6 +346,16 @@ export const COURSES = [
       },
       {
         title: "Database di Cloud",
+        videos: [
+          { id: "weC53SOjF68", title: "5.1 Basis Data Cloud", len: "2:02" },
+          { id: "bl-YSDVbqOw", title: "5.2 Menghitung Kuorum dan Pemindahan Data", len: "1:06" },
+          { id: "qv7Ali6raP0", title: "6.1 Pemrosesan Big Data", len: "1:26" },
+          { id: "WkFAWwhUjEo", title: "6.2 Menghitung Waktu Proses", len: "1:10" },
+          { id: "glcea9iyr74", title: "6.3 Bagian Spark", len: "0:58" },
+          { id: "TbQVNi8mViQ", title: "9.1 Big Data dan Analitik", len: "1:33" },
+          { id: "afc4BVAjtIw", title: "9.2 Menghitung Jumlah Data", len: "1:17" },
+          { id: "ljKG1tfBWhI", title: "9.3 Membersihkan dan Menyimpan Data", len: "0:59" },
+        ],
         rack: "storage",
         say:
           "Data aplikasi biasanya disimpan di database. AWS menyediakan database terkelola, jadi kita tidak perlu memasang dan merawat server database sendiri.",
@@ -333,6 +375,10 @@ export const COURSES = [
       },
       {
         title: "Arsitektur Cloud yang Baik",
+        videos: [
+          { id: "ExxLA1hjOX8", title: "11.1 Kinerja, Ketersediaan, dan Keandalan", len: "1:42" },
+          { id: "ReZOZgPIg6g", title: "11.2 Menghitung Ketersediaan", len: "1:43" },
+        ],
         rack: "flow",
         say:
           "Ikuti bola cahaya kuning. Arsitektur yang baik memastikan permintaan pengguna selalu sampai, aman, cepat, dan hemat biaya.",
@@ -355,6 +401,10 @@ export const COURSES = [
       },
       {
         title: "Auto Scaling & Monitoring",
+        videos: [
+          { id: "Gf27xrFUDsk", title: "11.3 Kenapa Layanan Jadi Lambat", len: "1:26" },
+          { id: "TydzvYIjRXI", title: "11.4 Penjadwalan dan Autoscaling", len: "1:30" },
+        ],
         rack: "compute",
         say:
           "Materi terakhir. Saat pengunjung website melonjak, Auto Scaling menambah server secara otomatis di rak compute ini, lalu menguranginya lagi saat sepi.",

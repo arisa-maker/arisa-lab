@@ -53,6 +53,11 @@ Materi di virtual lab terbuka **satu per satu**: materi berikutnya terbuka setel
 <p>Model penerapan: <b>cloud publik</b>, <b>on-premises</b> (private cloud), dan <b>hybrid</b>.</p>
 <p>Enam keunggulan cloud: biaya modal jadi biaya operasional, hemat skala besar, tidak perlu menebak kapasitas, lebih cepat dan gesit, tidak perlu mengurus data center sendiri, dan go global dalam hitungan menit.</p>
 
+**Video:**
+
+- [▶ 1.1 Pengenalan Cloud Computing](https://www.youtube.com/watch?v=Omm7SUrwGys) (1:29)
+- [▶ 1.3 Memilih Layanan Cloud](https://www.youtube.com/watch?v=bS15oyaZZwg) (1:04)
+
 **Kuis:** Mahasiswa menyewa server virtual lalu memasang sendiri sistem operasi dan aplikasinya. Ini model layanan…
 
 - a. IaaS
@@ -76,6 +81,10 @@ Materi di virtual lab terbuka **satu per satu**: materi berikutnya terbuka setel
 <p><b>TCO</b> (Total Cost of Ownership) membandingkan biaya total data center sendiri dengan cloud. <b>AWS Pricing Calculator</b> dipakai untuk memperkirakan biaya, dan <b>Free Tier</b> memberi kuota gratis untuk belajar.</p>
 <p>Beberapa layanan tidak dikenai biaya sendiri, mis. <b>VPC</b>, <b>IAM</b>, dan <b>Auto Scaling</b>; yang dibayar adalah sumber daya yang dibuatnya.</p>
 
+**Video:**
+
+- [▶ 1.2 Menghitung Biaya Sewa Server](https://www.youtube.com/watch?v=NSmIBQT0Kvo) (1:15)
+
 **Kuis:** Proses analisis data yang boleh terhenti di tengah jalan dan ingin semurah mungkin, paling cocok memakai…
 
 - a. On-Demand
@@ -98,6 +107,11 @@ Materi di virtual lab terbuka **satu per satu**: materi berikutnya terbuka setel
 </ol>
 <p>Memilih Region mempertimbangkan: aturan data (kedaulatan data), jarak ke pengguna (latensi), layanan yang tersedia, dan harga.</p>
 <p>Aplikasi yang tahan gangguan dijalankan di <b>beberapa AZ</b>, sehingga tetap hidup bila satu data center padam.</p>
+
+**Video:**
+
+- [▶ 3.1 Arsitektur dan Infrastruktur Cloud](https://www.youtube.com/watch?v=Ykie8IjMbiQ) (1:34)
+- [▶ 3.2 Menghitung PUE dan Beban Jaringan](https://www.youtube.com/watch?v=fHkoSLXfa5w) (1:12)
 
 **Kuis:** Agar aplikasi tetap berjalan saat satu data center padam, server sebaiknya disebar ke…
 
@@ -124,6 +138,10 @@ Materi di virtual lab terbuka **satu per satu**: materi berikutnya terbuka setel
 </ul>
 <p>Akun <b>root</b> jangan dipakai sehari-hari; aktifkan <b>MFA</b> dan buat user IAM untuk bekerja.</p>
 
+**Video:**
+
+- [▶ 3.4 Enkripsi Data](https://www.youtube.com/watch?v=PH-035U6kxg) (0:59)
+
 **Kuis:** Siapa yang bertanggung jawab memperbarui sistem operasi di dalam instans EC2?
 
 - a. AWS
@@ -146,6 +164,10 @@ Materi di virtual lab terbuka **satu per satu**: materi berikutnya terbuka setel
 <li><b>Network ACL</b>: firewall per subnet, <i>stateless</i>, ada aturan izin dan tolak.</li>
 </ul>
 <p>Layanan pendukung: <b>Route 53</b> (DNS) dan <b>CloudFront</b> (CDN di edge location).</p>
+
+**Video:**
+
+- [▶ 3.3 Jaringan dan Keamanan Cloud](https://www.youtube.com/watch?v=wnPlg20xOjU) (1:35)
 
 **Kuis:** Komponen yang membuat sebuah subnet bisa terhubung ke internet adalah…
 
@@ -170,6 +192,18 @@ Materi di virtual lab terbuka **satu per satu**: materi berikutnya terbuka setel
 <p>IP publik biasa berubah saat instans di-<i>stop</i> lalu di-<i>start</i>. <b>Elastic IP</b> adalah IP publik statis yang tetap melekat.</p>
 <p>Pilihan compute lain: <b>Lambda</b> (serverless, bayar per eksekusi), <b>Elastic Beanstalk</b> (PaaS), <b>ECS/EKS</b> (container).</p>
 
+**Video:**
+
+- [▶ 2.1 Virtualisasi dan Kontainer](https://www.youtube.com/watch?v=3C4nUvXe4uw) (1:42)
+- [▶ 2.2 Menghitung VM dan Kontainer](https://www.youtube.com/watch?v=__GwAlDcIUc) (1:06)
+- [▶ 2.3 Docker Langkah demi Langkah](https://www.youtube.com/watch?v=9iggOgmUwVM) (0:55)
+- [▶ 7.1 Kubernetes](https://www.youtube.com/watch?v=Ep46lc2XBnk) (1:22)
+- [▶ 7.2 Menghitung Pod dan etcd](https://www.youtube.com/watch?v=9ctUvEZxick) (0:54)
+- [▶ 7.3 Deployment dan Service](https://www.youtube.com/watch?v=oq8Vf5VcWsI) (0:56)
+- [▶ 10.1 Serverless dan Cloud-Native](https://www.youtube.com/watch?v=DTIyyYn2ttE) (1:44)
+- [▶ 10.2 Menghitung Salinan dan Biaya Fungsi](https://www.youtube.com/watch?v=Hc7cDAqmfzE) (1:10)
+- [▶ 10.3 Menulis Fungsi Pertama](https://www.youtube.com/watch?v=QHiKLGSsFMA) (0:59)
+
 **Kuis:** Agar alamat IP publik server web tidak berubah setelah instans di-stop dan di-start, gunakan…
 
 - a. Key pair
@@ -191,6 +225,11 @@ Materi di virtual lab terbuka **satu per satu**: materi berikutnya terbuka setel
 </ul>
 <p>Volume EBS baru harus di-<b>format</b> dan di-<b>mount</b> dulu di dalam sistem operasi sebelum bisa dipakai.</p>
 
+**Video:**
+
+- [▶ 4.1 Penyimpanan Cloud](https://www.youtube.com/watch?v=soPMYYqBvU0) (1:30)
+- [▶ 4.2 Menghitung Blok, Salinan, dan Biaya](https://www.youtube.com/watch?v=4D9iGOEZGqM) (1:11)
+
 **Kuis:** Volume EBS tidak bisa dipasang ke sebuah instans. Penyebab paling mungkin adalah…
 
 - a. Volume dan instans berbeda Availability Zone
@@ -211,6 +250,17 @@ Materi di virtual lab terbuka **satu per satu**: materi berikutnya terbuka setel
 <li><b>Amazon Redshift</b>: data warehouse untuk analisis data dalam jumlah besar.</li>
 </ul>
 <p>Pilih <b>relasional</b> bila data berbentuk tabel yang saling berelasi (mis. KRS mahasiswa), dan <b>NoSQL</b> bila butuh skala sangat besar dengan struktur fleksibel (mis. keranjang belanja).</p>
+
+**Video:**
+
+- [▶ 5.1 Basis Data Cloud](https://www.youtube.com/watch?v=weC53SOjF68) (2:02)
+- [▶ 5.2 Menghitung Kuorum dan Pemindahan Data](https://www.youtube.com/watch?v=bl-YSDVbqOw) (1:06)
+- [▶ 6.1 Pemrosesan Big Data](https://www.youtube.com/watch?v=qv7Ali6raP0) (1:26)
+- [▶ 6.2 Menghitung Waktu Proses](https://www.youtube.com/watch?v=WkFAWwhUjEo) (1:10)
+- [▶ 6.3 Bagian Spark](https://www.youtube.com/watch?v=glcea9iyr74) (0:58)
+- [▶ 9.1 Big Data dan Analitik](https://www.youtube.com/watch?v=TbQVNi8mViQ) (1:33)
+- [▶ 9.2 Menghitung Jumlah Data](https://www.youtube.com/watch?v=afc4BVAjtIw) (1:17)
+- [▶ 9.3 Membersihkan dan Menyimpan Data](https://www.youtube.com/watch?v=ljKG1tfBWhI) (0:59)
 
 **Kuis:** Database relasional MySQL yang backup dan patch-nya diurus AWS adalah…
 
@@ -236,6 +286,11 @@ Materi di virtual lab terbuka **satu per satu**: materi berikutnya terbuka setel
 </ol>
 <p>Prinsip penting: hindari <b>single point of failure</b>, rancang agar <b>elastis</b>, dan anggap semua komponen bisa gagal.</p>
 
+**Video:**
+
+- [▶ 11.1 Kinerja, Ketersediaan, dan Keandalan](https://www.youtube.com/watch?v=ExxLA1hjOX8) (1:42)
+- [▶ 11.2 Menghitung Ketersediaan](https://www.youtube.com/watch?v=ReZOZgPIg6g) (1:43)
+
 **Kuis:** Menjalankan server di dua Availability Zone agar tidak ada single point of failure termasuk pilar…
 
 - a. Reliability
@@ -255,6 +310,11 @@ Materi di virtual lab terbuka **satu per satu**: materi berikutnya terbuka setel
 <li><b>Amazon EC2 Auto Scaling</b>: kelompok instans (<b>Auto Scaling group</b>) dengan kapasitas minimum, diinginkan, dan maksimum.</li>
 </ul>
 <p><b>Scale out</b> = menambah instans, <b>scale in</b> = mengurangi instans. Contoh: alarm CloudWatch "CPU di atas 70%" memicu Auto Scaling menambah satu instans dari AMI yang sama.</p>
+
+**Video:**
+
+- [▶ 11.3 Kenapa Layanan Jadi Lambat](https://www.youtube.com/watch?v=Gf27xrFUDsk) (1:26)
+- [▶ 11.4 Penjadwalan dan Autoscaling](https://www.youtube.com/watch?v=TydzvYIjRXI) (1:30)
 
 **Kuis:** Layanan yang memantau CPU instans dan membunyikan alarm saat melewati 70% adalah…
 
