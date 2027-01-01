@@ -101,6 +101,8 @@ Materi di bawah adalah salinan baca-saja dari isi lab, supaya bisa dilihat langs
 | 9 | Arsitektur Cloud yang Baik | | | |
 | 10 | Auto Scaling & Monitoring | | | |
 
+🎬 30 video dari channel YouTube [MyLectureNotes](https://www.youtube.com/@mlns-2026) terpasang di semua materi. Semuanya juga bisa dibuka kapan saja lewat tombol **Video** di kelas.
+
 📂 [Baca materi lengkap](materi/cloud-computing/README.md) · 🏗️ [Tentang ruang data center](docs/ruang-data-center.md) · ▶ [Buka kelas](https://arisa-maker.github.io/arisa-lab/#kelas-cloud-computing)
 
 </details>
