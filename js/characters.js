@@ -239,6 +239,7 @@ export function makeCharacter({ skin, shirt, hair, pants, hijab = false, scale =
   const seed = (skin ^ (shirt >> 2) ^ (hair << 1)) >>> 0;
   style ??= HAIR_STYLES[seed % HAIR_STYLES.length];
   outfit ??= OUTFITS[(seed >> 3) % OUTFITS.length];
+  if (outfit !== "blazer" && !OUTFITS.includes(outfit)) outfit = "kaos"; // nilai tak dikenal
   pants ??= PANTS[(seed >> 5) % PANTS.length];
   glasses ??= seed % 5 === 0;
   const female = hijab || style === "panjang" || style === "cepol";
