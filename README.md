@@ -187,6 +187,8 @@ Praktikum memakai simulator jaringan di laptop lab: rangkai kabel port ke port, 
 | 9 | Jaringan Saraf & Diagnosis Sinyal | | | |
 | 10 | Reinforcement Learning & AI untuk Energi | | | |
 
+🎬 10 video dari channel YouTube [MyLectureNotes](https://www.youtube.com/@mlns-2026) terpasang di materi 7, 8, dan 9. Semuanya juga bisa dibuka kapan saja lewat tombol **Video** di kelas.
+
 Praktikum memakai **AI Workbench** di laptop lab AI (7 alat interaktif). Semua algoritma berjalan di browser.
 
 📂 [Baca materi lengkap](materi/kecerdasan-buatan/README.md) · ▶ [Buka kelas](https://arisa-maker.github.io/arisa-lab/#kelas-kecerdasan-buatan)

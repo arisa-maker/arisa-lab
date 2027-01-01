@@ -17,6 +17,7 @@ import { createRackView } from "./rackview.js";
 import { rackSummary } from "./hardware.js";
 import { createGame, starsText } from "./game.js";
 import { createDiag } from "./diag.js";
+import { createVideos, videosOf } from "./videos.js";
 
 const rackView = createRackView(document.querySelector("#rackview"));
 function openRackView(course, rackId) {
@@ -49,6 +50,13 @@ const game = createGame({ toast, speak: (t) => room && speak(t, room) });
 const diag = createDiag(game, { toast, speak: (t) => room && speak(t, room) });
 // Untuk uji/debug dari konsol browser, mis. vlGame.diag.open("thermal")
 window.vlGame = { game, diag };
+
+// ---------- Video YouTube ----------
+const videos = createVideos({
+  dialog: $("#videos"),
+  box: $("#module-videos"),
+  onOpen: () => window.speechSynthesis?.cancel(), // suara guru jangan menimpa suara video
+});
 
 // ---------- Identitas ----------
 const getUser = () => store.get("vl-user", null);
@@ -580,6 +588,12 @@ async function renderLab(courseId, mode = "materi") {
   $("#practice-box").hidden = mode !== "practice";
   $("#panel-hint").hidden = mode !== "materi";
   if (mode === "materi") room.setPractice?.(null);
+  // Semua video mata kuliah bisa ditonton kapan saja, tanpa menunggu materinya terbuka.
+  const nVideos = videosOf(course).length;
+  $("#videos-btn").hidden = !nVideos;
+  $("#videos-btn").textContent = `🎬 Video (${nVideos})`;
+  $("#videos-btn").onclick = () => videos.open(course, course.modules[current]?.videos?.[0]?.id);
+  videos.renderPanel(course, null);
 
   const key = `vl-progress-${course.id}`;
   let done = store.get(key, 0);
@@ -621,6 +635,7 @@ async function renderLab(courseId, mode = "materi") {
     $("#module-num").textContent = `Materi ${current + 1} dari ${course.modules.length}`;
     $("#module-title").textContent = m.title;
     wrongTries = 0;
+    videos.renderPanel(course, m);
     renderQuiz(m);
     speak(m.say, room);
     $("#panel").scrollTop = 0;
@@ -988,6 +1003,7 @@ $("#rack-close").addEventListener("click", () => ($("#rack-card").hidden = true)
 function route() {
   window.speechSynthesis?.cancel();
   diag.close();
+  videos.close();
   if ($("#console").open) $("#console").close();
   for (const d of ["#netconsole", "#aiconsole", "#dsaconsole"]) if ($(d).open) $(d).close();
   const m = location.hash.match(/^#(kelas|praktikum)-([\w-]+)/);

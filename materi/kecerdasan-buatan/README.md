@@ -183,6 +183,17 @@ Materi di virtual lab terbuka **satu per satu**: materi berikutnya terbuka setel
 <li>Data tidak seimbang (gangguan jarang terjadi) bisa ditangani dengan teknik seperti <b>SMOTE</b>.</li>
 </ul>
 
+**Video:**
+
+- [▶ Cara Memilih Metode Machine Learning yang Cocok untuk Skripsi](https://www.youtube.com/watch?v=b7FqqT6lm_4) (2:20)
+- [▶ KNN: Cara Kerja K-Nearest Neighbors dan Memilih Nilai K](https://www.youtube.com/watch?v=oKtOTCnjZNs) (1:34)
+- [▶ Random Forest: Cara Kerja dan Kapan Cocok Dipakai](https://www.youtube.com/watch?v=TMecR8JBge8) (1:49)
+- [▶ XGBoost: Pohon Kecil yang Saling Memperbaiki](https://www.youtube.com/watch?v=FJOCPrMRbRI) (1:37)
+- [▶ SVM: Margin, Support Vector, dan Nilai C](https://www.youtube.com/watch?v=c-MaaIeownw) (1:31)
+- [▶ K-Means: Mengelompokkan Data Tanpa Label](https://www.youtube.com/watch?v=LvGxTxwj5Is) (1:30)
+- [▶ Confusion Matrix: Akurasi, Precision, Recall, dan F1](https://www.youtube.com/watch?v=1jNe20zhQHs) (1:37)
+- [▶ Memilih Ukuran Evaluasi untuk Setiap Metode Machine Learning](https://www.youtube.com/watch?v=_ICav7A_X0A) (1:26)
+
 **Kuis:** Mengapa normalisasi fitur penting untuk k-NN?
 
 - a. Agar data latih bertambah
@@ -205,6 +216,10 @@ Materi di virtual lab terbuka **satu per satu**: materi berikutnya terbuka setel
 </ul>
 <p>Prakiraan beban, produksi PLTS dan PLTB adalah aplikasi AI paling banyak di sistem tenaga. Model lanjutan memakai deret waktu, LSTM, atau transformer.</p>
 
+**Video:**
+
+- [▶ MAE dan MAPE: Mengukur Kesalahan Prediksi Angka](https://www.youtube.com/watch?v=-EKT7H51fkY) (1:26)
+
 **Kuis:** Jika learning rate terlalu besar, yang biasanya terjadi adalah…
 
 - a. Loss turun sangat mulus
@@ -225,6 +240,10 @@ Materi di virtual lab terbuka **satu per satu**: materi berikutnya terbuka setel
 <li><b>CNN</b> cocok untuk gambar atau spektrogram; <b>LSTM</b>/<b>transformer</b> untuk deret waktu.</li>
 </ul>
 <p>Contoh diagnosis inverter dan motor listrik: sinyal arus diolah dulu dengan <b>FFT</b> (melihat harmonik dan <b>THD</b>), <b>STFT</b> (spektrogram), atau <b>wavelet</b>, lalu fitur atau gambarnya dimasukkan ke jaringan saraf. <b>Autoencoder</b> bisa mendeteksi kondisi tidak normal hanya dari data normal.</p>
+
+**Video:**
+
+- [▶ YOLO untuk Pemula: Deteksi Objek, Label, IoU, dan mAP](https://www.youtube.com/watch?v=Su6rsLT541A) (1:58)
 
 **Kuis:** Teknik yang mengubah sinyal arus menjadi komponen frekuensi untuk melihat harmonik adalah…
 

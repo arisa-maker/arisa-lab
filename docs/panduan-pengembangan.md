@@ -45,6 +45,7 @@ Panduan ini untuk siapa pun yang mengubah virtual lab: menambah mata kuliah (div
 | `js/cloudsim.js` | Logika konsol cloud simulasi untuk praktikum |
 | `js/console.js` | Tampilan konsol cloud simulasi di laptop |
 | `js/presence.js` | Fitur kenalan antar pengunjung (P2P lewat Trystero, tanpa server) |
+| `js/videos.js` | Video YouTube dosen: kartu video di panel materi dan dialog pemutar |
 | `js/voice.js` | Suara guru (TTS Bahasa Indonesia di perangkat pengunjung) |
 | `vendor/` | Pustaka pihak ketiga (Three.js, Trystero) |
 | `materi/` | Salinan materi untuk dibaca di GitHub, **dibuat otomatis** |
@@ -63,11 +64,23 @@ Panduan ini untuk siapa pun yang mengubah virtual lab: menambah mata kuliah (div
    | `title`, `code` | ✔ | Nama dan kode mata kuliah |
    | `teacher`, `color`, `description` | ✔ | Pengajar, warna pintu, deskripsi singkat |
    | `room` |  | Ruang 3D: `"classroom"` (bawaan), `"datacenter"`, `"netlab"`, `"ailab"`, `"dsalab"`, atau ruang baru |
-   | `modules` | ✔ | Daftar materi: `title`, `say` (diucapkan guru), `body` (HTML), `quiz` (`q`, `options`, `answer`) |
+   | `modules` | ✔ | Daftar materi: `title`, `say` (diucapkan guru), `body` (HTML), `quiz` (`q`, `options`, `answer`), dan opsional `videos` (`id`, `title`, `len`) |
    | `practicums` |  | Daftar praktikum: `title`, `after` (nomor materi syarat, hanya berlaku bila `practiceNeedsMateri: true` di `js/config.js`), `intro`, `steps` |
 
 4. Jalankan `node tools/build-materi.mjs` agar folder `materi/` ikut diperbarui.
 5. Coba di lokal (lihat README), lalu commit dan push.
+
+## Menambah video YouTube
+
+Isi kolom `videos` pada materi yang cocok di `js/courses.js`, lalu jalankan `node tools/build-materi.mjs`:
+
+```js
+videos: [
+  { id: "oKtOTCnjZNs", title: "KNN: Cara Kerja K-Nearest Neighbors dan Memilih Nilai K", len: "1:34" },
+],
+```
+
+`id` adalah bagian setelah `watch?v=` pada alamat video. Nama dan alamat channel ada di `CONFIG.youtube` (`js/config.js`). Jangan menambahkan autoplay: tontonan harus dimulai oleh penonton.
 
 ## Menambah ruang 3D baru
 
