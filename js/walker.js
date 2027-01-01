@@ -75,6 +75,7 @@ export function createWalker({ bounds, obstacles = [], door, onExit }) {
       p.free = false;
       target = null; goingOut = false; keys.clear();
       p.char.position.copy(p.seat.pos);
+      p.char.userData.walk = 0; // langsung berhenti: sesudah duduk pose jalan tidak diperbarui lagi
       animateWalk(p.char, 0, 0);
     },
     // Mengembalikan true bila avatar sedang dikendalikan (untuk kamera ikut)

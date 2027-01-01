@@ -35,7 +35,7 @@ Panduan ini untuk siapa pun yang mengubah virtual lab: menambah mata kuliah (div
 | `js/dsasim.js` | Mesin struktur data & algoritma dengan jejak langkah untuk visualisasi |
 | `js/dsaconsole.js` | Tampilan DSA Workbench di laptop lab (8 alat visual + kode C) |
 | `js/exitdoor.js` | Pintu keluar 3D di dalam ruangan, kembali ke lorong |
-| `js/characters.js` | Karakter 3D guru dan mahasiswa (dibuat dari bentuk dasar, tanpa file model) |
+| `js/characters.js` | Karakter 3D guru dan mahasiswa (dibentuk lewat kode, tanpa file model): `HAIR_STYLES`, `OUTFITS`, `PANTS`, kacamata, ransel, animasi jalan dan kedip |
 | `js/board.js` | Papan tulis di dalam ruang 3D |
 | `js/hardware.js` | Perangkat rak, port, dan analisis kabel |
 | `js/rackview.js` | Dialog tampilan depan rak (port bisa dicabut/pasang) |
