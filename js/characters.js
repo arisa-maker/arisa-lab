@@ -21,8 +21,8 @@ export function lookFromId(id = "") {
   const hijab = h % 3 === 0;
   return {
     skin: SKIN[h % SKIN.length],
-    shirt: SHIRT[(h >> 3) % SHIRT.length],
-    hair: hijab ? HIJAB[(h >> 5) % HIJAB.length] : HAIR[(h >> 5) % HAIR.length],
+    shirt: SHIRT[(h >>> 3) % SHIRT.length],
+    hair: hijab ? HIJAB[(h >>> 5) % HIJAB.length] : HAIR[(h >>> 5) % HAIR.length],
     hijab,
     style: HAIR_STYLES[(h >>> 7) % HAIR_STYLES.length],
     outfit: OUTFITS[(h >>> 10) % OUTFITS.length],
@@ -238,9 +238,9 @@ function addFace(b, skin, { female, glasses, brow }) {
 export function makeCharacter({ skin, shirt, hair, pants, hijab = false, scale = 1, style, outfit, glasses, backpack = false }) {
   const seed = (skin ^ (shirt >> 2) ^ (hair << 1)) >>> 0;
   style ??= HAIR_STYLES[seed % HAIR_STYLES.length];
-  outfit ??= OUTFITS[(seed >> 3) % OUTFITS.length];
+  outfit ??= OUTFITS[(seed >>> 3) % OUTFITS.length];
   if (outfit !== "blazer" && !OUTFITS.includes(outfit)) outfit = "kaos"; // nilai tak dikenal
-  pants ??= PANTS[(seed >> 5) % PANTS.length];
+  pants ??= PANTS[(seed >>> 5) % PANTS.length];
   glasses ??= seed % 5 === 0;
   const female = hijab || style === "panjang" || style === "cepol";
   const long = outfit !== "kaos" || hijab; // lengan panjang
