@@ -56,6 +56,7 @@
         <a id="tab-materi" href="#">📘 Materi</a>
         <a id="tab-praktikum" href="#">🧪 Praktikum</a>
       </nav>
+      <button id="videos-btn" class="pill accent" hidden></button>
       <button id="voice" class="pill" aria-pressed="false"></button>
     </div>
     <div class="lab-grid">
@@ -125,6 +126,7 @@
         <small id="module-num" class="eyebrow"></small>
         <h2 id="module-title"></h2>
         <p id="panel-hint" class="panel-hint">Baca materinya di papan tulis, lalu jawab pertanyaan berikut.</p>
+        <section id="module-videos" class="module-videos" aria-label="Video materi" hidden></section>
         <div id="quiz" class="quiz"></div>
         <div id="practice-box" class="practice-box" hidden></div>
       </article>
@@ -140,6 +142,8 @@
       <button id="board-zoom-close" class="primary">Tutup</button>
     </div>
   </dialog>
+
+  <dialog id="videos" class="vid-dlg" aria-label="Video pembelajaran"></dialog>
 
   <dialog id="console" class="console-dlg" aria-label="Laptop: konsol cloud simulasi"></dialog>
   <dialog id="netconsole" class="console-dlg" aria-label="Laptop: simulator jaringan"></dialog>

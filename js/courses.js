@@ -967,6 +967,17 @@ interface g0/0.10
       },
       {
         title: "Machine Learning & Klasifikasi",
+        // Video dari channel YouTube dosen (id = bagian setelah watch?v=)
+        videos: [
+          { id: "b7FqqT6lm_4", title: "Cara Memilih Metode Machine Learning yang Cocok untuk Skripsi", len: "2:20" },
+          { id: "oKtOTCnjZNs", title: "KNN: Cara Kerja K-Nearest Neighbors dan Memilih Nilai K", len: "1:34" },
+          { id: "TMecR8JBge8", title: "Random Forest: Cara Kerja dan Kapan Cocok Dipakai", len: "1:49" },
+          { id: "FJOCPrMRbRI", title: "XGBoost: Pohon Kecil yang Saling Memperbaiki", len: "1:37" },
+          { id: "c-MaaIeownw", title: "SVM: Margin, Support Vector, dan Nilai C", len: "1:31" },
+          { id: "LvGxTxwj5Is", title: "K-Means: Mengelompokkan Data Tanpa Label", len: "1:30" },
+          { id: "1jNe20zhQHs", title: "Confusion Matrix: Akurasi, Precision, Recall, dan F1", len: "1:37" },
+          { id: "_ICav7A_X0A", title: "Memilih Ukuran Evaluasi untuk Setiap Metode Machine Learning", len: "1:26" },
+        ],
         say: "Kalau aturan sulit ditulis, biarkan komputer belajar dari contoh. Inilah machine learning.",
         body: `
           <p><b>Machine learning</b> membuat model dari data. Tiga jenis utama: <b>supervised</b> (data berlabel), <b>unsupervised</b> (mencari pola tanpa label, misalnya k-means), dan <b>reinforcement learning</b> (belajar dari hadiah).</p>
@@ -982,6 +993,10 @@ interface g0/0.10
       },
       {
         title: "Regresi & Prakiraan Beban",
+        // Video dari channel YouTube dosen (id = bagian setelah watch?v=)
+        videos: [
+          { id: "-EKT7H51fkY", title: "MAE dan MAPE: Mengukur Kesalahan Prediksi Angka", len: "1:26" },
+        ],
         say: "Regresi memprediksi angka, misalnya beban listrik besok. Kita belajar bagaimana model memperbaiki dirinya dengan gradient descent.",
         body: `
           <p><b>Regresi linear</b> memodelkan hubungan y = w·x + b. Contoh: beban puncak (MW) naik saat suhu tinggi karena pemakaian pendingin ruangan.</p>
@@ -996,6 +1011,10 @@ interface g0/0.10
       },
       {
         title: "Jaringan Saraf & Diagnosis Sinyal",
+        // Video dari channel YouTube dosen (id = bagian setelah watch?v=)
+        videos: [
+          { id: "Su6rsLT541A", title: "YOLO untuk Pemula: Deteksi Objek, Label, IoU, dan mAP", len: "1:58" },
+        ],
         say: "Jaringan saraf tiruan adalah dasar deep learning. Kita lihat cara kerjanya dan pemakaiannya untuk mendiagnosis gangguan dari sinyal listrik.",
         body: `
           <p><b>Neuron tiruan</b> menjumlahkan masukan berbobot, menambah bias, lalu melewati <b>fungsi aktivasi</b> (sigmoid, ReLU). <b>Perceptron</b> satu lapis hanya bisa memisahkan data yang terpisah garis lurus.</p>

@@ -14,6 +14,8 @@ export const CONFIG = {
   practiceNeedsMateri: false,
   // Pengenal unik aplikasi untuk fitur kenalan (P2P). Ganti bila membuat salinan situs.
   appId: "arisa-maker/virtual-lab",
+  // Channel YouTube dosen. Video per materi diisi di kolom "videos" pada js/courses.js.
+  youtube: { name: "MyLectureNotes", url: "https://www.youtube.com/@mlns-2026" },
   // Kontak dosen yang tampil di meja resepsionis lobi.
   contact: {
     name: "Arisa Olivia Putri",

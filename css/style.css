@@ -991,3 +991,38 @@ input::placeholder, textarea::placeholder { color: #94a3b8 !important; -webkit-t
   .side .modules { box-shadow: none; }
   .side-tab { position: fixed; left: 0; top: auto; bottom: 90px; border-radius: 0 10px 10px 0; border-left: 0; min-height: 120px; }
 }
+
+/* ---------- Video YouTube ---------- */
+.module-videos { margin-top: 16px; display: grid; gap: 8px; }
+.module-videos[hidden] { display: none; }
+.module-videos h4, .vid-list h4 { margin: 0; }
+.vid-card {
+  display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 10px; align-items: center; width: 100%; padding: 6px;
+  text-align: left; background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 10px;
+}
+.vid-card:hover, .vid-card.on { border-color: var(--accent); }
+.vid-card.on { background: color-mix(in srgb, var(--accent) 10%, white); }
+.vid-thumb { position: relative; display: block; aspect-ratio: 16 / 9; border-radius: 6px; overflow: hidden; background: #1c2333; }
+.vid-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.vid-thumb i {
+  position: absolute; inset: 0; margin: auto; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+  background: rgba(15,20,35,.72); color: white; font-style: normal; font-size: .75rem; padding-left: 2px;
+}
+.vid-thumb small { position: absolute; right: 4px; bottom: 4px; background: rgba(15,20,35,.85); color: white; border-radius: 4px; padding: 0 4px; font-size: .7rem; }
+.vid-name { font-size: .85rem; font-weight: 600; line-height: 1.35; }
+.vid-dlg { width: min(1100px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 16px; }
+.vid-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.vid-head h3 { margin: 0; }
+.vid-close { flex: none; }
+.vid-body { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; }
+/* YouTube mensyaratkan pemutar minimal 200 x 200 px */
+.vid-frame { aspect-ratio: 16 / 9; min-height: 200px; width: 100%; background: #0f1423; border-radius: 10px; overflow: hidden; }
+.vid-frame iframe { width: 100%; height: 100%; border: 0; display: block; }
+.vid-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.vid-links a { text-decoration: none; border: 1px solid var(--line); border-radius: 99px; padding: 7px 14px; font-size: .88rem; font-weight: 600; }
+.vid-list { display: grid; gap: 8px; align-content: start; overflow: auto; max-height: min(520px, calc(100dvh - 120px)); }
+.vid-list h4 { font-size: .8rem; color: var(--muted); margin-top: 4px; }
+@media (max-width: 860px) {
+  .vid-body { grid-template-columns: minmax(0, 1fr); }
+  .vid-list { max-height: none; }
+}

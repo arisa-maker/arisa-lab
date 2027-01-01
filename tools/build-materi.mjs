@@ -52,6 +52,11 @@ function coursePage(c) {
     out.push(`### ${i + 1}. ${m.title}`, "");
     if (m.say) out.push(`> 🧑‍🏫 **${c.teacher}:** ${oneLine(m.say)}`, "");
     out.push(tidy(m.body), "");
+    if (m.videos?.length) {
+      out.push(`**Video:**`, "");
+      m.videos.forEach((v) => out.push(`- [▶ ${v.title}](https://www.youtube.com/watch?v=${v.id}) (${v.len})`));
+      out.push("");
+    }
     if (m.quiz) {
       out.push(`**Kuis:** ${oneLine(m.quiz.q)}`, "");
       m.quiz.options.forEach((o, k) => out.push(`- ${LABEL[k]}. ${o}`));
